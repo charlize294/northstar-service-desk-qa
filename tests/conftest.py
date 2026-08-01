@@ -17,6 +17,13 @@ from app.models import Base, Ticket, User
 from app.services.seed import seed_demo_data
 
 
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Run sync Playwright tests after pytest-asyncio tests in the shared process."""
+    non_ui_items = [item for item in items if "ui" not in item.keywords]
+    ui_items = [item for item in items if "ui" in item.keywords]
+    items[:] = [*non_ui_items, *ui_items]
+
+
 @pytest.fixture
 def session_factory():
     engine = create_engine(

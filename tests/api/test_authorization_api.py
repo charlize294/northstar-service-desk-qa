@@ -30,4 +30,3 @@ def test_missing_token_returns_401(client):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Authentication required"
-

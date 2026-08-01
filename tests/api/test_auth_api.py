@@ -36,4 +36,3 @@ def test_invalid_credentials_return_generic_401(client):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid email or password"
-

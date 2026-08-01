@@ -2,9 +2,7 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 
 
-def test_ticket_update_is_broadcast(
-    client, agent_token, agent_headers, seeded_ticket
-):
+def test_ticket_update_is_broadcast(client, agent_token, agent_headers, seeded_ticket):
     with client.websocket_connect(f"/ws/tickets?token={agent_token}") as socket:
         response = client.patch(
             f"/api/tickets/{seeded_ticket.id}",
@@ -27,4 +25,3 @@ def test_invalid_websocket_token_is_closed_with_4401(client):
             socket.receive_json()
 
     assert error.value.code == 4401
-

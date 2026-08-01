@@ -74,9 +74,7 @@ def read_access_token(token: str, secret_key: str) -> dict[str, Any]:
     try:
         body, encoded_signature = token.split(".", 1)
         supplied_signature = _b64decode(encoded_signature)
-        expected_signature = hmac.new(
-            secret_key.encode(), body.encode(), hashlib.sha256
-        ).digest()
+        expected_signature = hmac.new(secret_key.encode(), body.encode(), hashlib.sha256).digest()
         if not hmac.compare_digest(supplied_signature, expected_signature):
             raise AuthenticationError("invalid token signature")
         payload = json.loads(_b64decode(body))
@@ -91,4 +89,3 @@ def read_access_token(token: str, secret_key: str) -> dict[str, Any]:
         return {"sub": int(payload["sub"]), "role": str(payload["role"])}
     except (KeyError, TypeError, ValueError) as exc:
         raise AuthenticationError("invalid token claims") from exc
-

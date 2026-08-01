@@ -25,4 +25,3 @@ async def ticket_events(websocket: WebSocket, token: str) -> None:
             await websocket.receive_text()
     except WebSocketDisconnect:
         await manager.disconnect(websocket)
-

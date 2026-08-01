@@ -9,4 +9,3 @@ router = APIRouter(tags=["Health"])
 def health(request: Request) -> HealthResponse:
     settings = request.app.state.settings
     return HealthResponse(service=settings.app_name, environment=settings.app_env)
-

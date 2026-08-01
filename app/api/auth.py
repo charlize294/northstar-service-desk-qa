@@ -22,4 +22,3 @@ def issue_token(
         request.app.state.settings.secret_key,
     )
     return TokenResponse(access_token=token, user=UserPublic.model_validate(user))
-

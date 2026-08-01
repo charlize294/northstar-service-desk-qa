@@ -54,4 +54,3 @@ class TicketEventManager:
                 stale.append(websocket)
         for websocket in stale:
             await self.disconnect(websocket)
-

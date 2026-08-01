@@ -1,2 +1,1 @@
 """REST and WebSocket routes."""
-

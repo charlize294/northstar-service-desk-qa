@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+  <header class="page-header">
+    <div>
+      <h1>Ticket queue</h1>
+      <p>Track customer requests from intake through resolution.</p>
+    </div>
+    {% if user.role in ['customer', 'admin'] %}<a class="button button--primary" href="/tickets/new">New ticket</a>{% endif %}
+  </header>
+
+  <section class="summary-strip" aria-label="Ticket summary">
+    <div><span>Open</span><strong>{{ counts.open }}</strong></div>
+    <div><span>In progress</span><strong>{{ counts.in_progress }}</strong></div>
+    <div><span>Resolved</span><strong>{{ counts.resolved }}</strong></div>
+  </section>
+
+  <section class="queue-surface" aria-labelledby="queue-title">
+    <div class="queue-toolbar">
+      <div><h2 id="queue-title">Current requests</h2><p>{{ tickets|length }} ticket{% if tickets|length != 1 %}s{% endif %} shown</p></div>
+      <form class="filter-form" action="/dashboard" method="get">
+        <div class="field field--search">
+          <label for="search">Search tickets</label>
+          <input id="search" name="search" type="search" value="{{ filters.search }}" placeholder="Title or description">
+        </div>
+        <div class="field">
+          <label for="status">Status</label>
+          <select id="status" name="status">
+            <option value="">All statuses</option>
+            {% for value, label in [('open','Open'),('in_progress','In progress'),('resolved','Resolved')] %}
+              <option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="priority">Priority</label>
+          <select id="priority" name="priority">
+            <option value="">All priorities</option>
+            {% for value in ['low','medium','high'] %}<option value="{{ value }}"{% if filters.priority == value %} selected{% endif %}>{{ value|title }}</option>{% endfor %}
+          </select>
+        </div>
+        <button class="button button--secondary" type="submit">Apply filters</button>
+        <a class="text-link" href="/dashboard">Clear</a>
+      </form>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Ticket</th><th>Customer</th><th>Priority</th><th>Status</th><th>Assignee</th><th>Updated</th></tr></thead>
+        <tbody>
+          {% for ticket in tickets %}
+            <tr data-ticket-id="{{ ticket.id }}">
+              <td><a class="ticket-link" href="/tickets/{{ ticket.id }}"><strong>{{ ticket.title }}</strong><span>#{{ "%04d"|format(ticket.id) }}</span></a></td>
+              <td>{{ ticket.customer.name }}</td>
+              <td><span class="chip chip--priority-{{ ticket.priority }}">{{ ticket.priority|title }}</span></td>
+              <td><span class="chip chip--status-{{ ticket.status }}" data-ticket-status>{{ ticket.status|replace('_',' ')|title }}</span></td>
+              <td>{{ ticket.assignee.name if ticket.assignee else 'Unassigned' }}</td>
+              <td><time datetime="{{ ticket.updated_at.isoformat() }}">{{ ticket.updated_at|short_datetime }}</time></td>
+            </tr>
+          {% else %}
+            <tr><td class="empty-state" colspan="6"><strong>No tickets match these filters.</strong><span>Clear the filters or create a new request.</span></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>{{ page_title }} · QAFusion</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/styles.css') }}">
+  </head>
+  <body class="{% if user %}app-body{% else %}guest-body{% endif %}"{% if ws_token %} data-ws-token="{{ ws_token }}"{% endif %}>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    {% if user %}
+      <div class="mobile-bar">
+        <a class="brand brand--mobile" href="/dashboard" aria-label="QAFusion ticket queue">
+          <span class="brand__mark" aria-hidden="true">Q</span>
+          <span>QAFusion</span>
+        </a>
+        <details class="mobile-menu">
+          <summary>Menu</summary>
+          <nav aria-label="Mobile navigation">
+            <a href="/dashboard">Ticket queue</a>
+            {% if user.role in ['customer', 'admin'] %}<a href="/tickets/new">New ticket</a>{% endif %}
+            {% if user.role == 'admin' %}<a href="/admin/users">User management</a>{% endif %}
+            <a href="/docs">API docs</a>
+            <form action="/logout" method="post"><button type="submit">Sign out</button></form>
+          </nav>
+        </details>
+      </div>
+      <div class="app-shell">
+        <aside class="sidebar">
+          <a class="brand" href="/dashboard" aria-label="QAFusion ticket queue">
+            <span class="brand__mark" aria-hidden="true">Q</span>
+            <span>QAFusion</span>
+          </a>
+          <nav class="side-nav" aria-label="Primary navigation">
+            <a class="side-nav__link{% if request.url.path == '/dashboard' %} is-active{% endif %}" href="/dashboard">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
+              Ticket queue
+            </a>
+            {% if user.role in ['customer', 'admin'] %}
+              <a class="side-nav__link{% if request.url.path == '/tickets/new' %} is-active{% endif %}" href="/tickets/new">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                New ticket
+              </a>
+            {% endif %}
+            {% if user.role == 'admin' %}
+              <a class="side-nav__link{% if request.url.path == '/admin/users' %} is-active{% endif %}" href="/admin/users">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3.2 2.2-5 5.5-5s5.1 1.8 5.5 5M17 8h4M19 6v4"/></svg>
+                User management
+              </a>
+            {% endif %}
+            <a class="side-nav__link" href="/docs" target="_blank" rel="noreferrer">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6zM9 11h6M9 15h6M15 3v4h4"/></svg>
+              API docs
+            </a>
+          </nav>
+          <div class="sidebar__footer">
+            <div class="user-identity">
+              <span class="user-identity__avatar" aria-hidden="true">{{ user.name[0] }}</span>
+              <span><strong>{{ user.name }}</strong><small>{{ user.role|title }}</small></span>
+            </div>
+            <form action="/logout" method="post">
+              <button class="sign-out" type="submit">Sign out</button>
+            </form>
+          </div>
+        </aside>
+        <main id="main-content" class="main-content">
+          {% block content %}{% endblock %}
+        </main>
+      </div>
+      <p id="realtime-status" class="sr-only" aria-live="polite"></p>
+    {% else %}
+      <main id="main-content" class="guest-main">
+        {% block guest_content %}{% endblock %}
+      </main>
+    {% endif %}
+    <script src="{{ url_for('static', path='/app.js') }}" defer></script>
+  </body>
+</html>

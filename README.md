@@ -1,0 +1,103 @@
+# QAFusion Service Desk
+
+**An intentionally small Service Desk test target, paired with a complete QA automation portfolio—not a production help desk.** It demonstrates role-aware ticket handling, API and WebSocket checks, browser and accessibility coverage, performance baselines, and CI artifacts a reviewer can inspect.
+
+**Primary stack:** Python, pytest + Playwright; FastAPI, OpenAPI, and WebSocket; SQL; Postman/Newman; JMeter; Docker, Redis, and MySQL; GitHub Actions, Allure, and Kubernetes; plus a Java Selenium / C# Playwright migration lab. Start with the [architecture](docs/architecture.md), then use the [quick evidence](#quick-evidence) and [coverage matrix](docs/coverage-matrix.md) to trace each claim to an executable asset.
+
+> [!NOTE]
+> All names, tickets, credentials, defect examples, and data in this repository are fictional portfolio material. No employer, customer, or production data is included.
+
+## Recruiter quick evidence
+
+| What to inspect | Evidence |
+| --- | --- |
+| Product behavior | FastAPI routes and server-rendered UI in [`app/`](app/) |
+| QA design | [risk-based test strategy](docs/test-strategy.md) and [coverage matrix](docs/coverage-matrix.md) |
+| Executable automation | [`tests/`](tests/), [`postman/`](postman/), and [`performance/`](performance/) |
+| CI evidence | [workflow](.github/workflows/ci.yml): Allure, coverage, browser evidence, Newman HTML |
+| Migration range | [Java Selenium and C# Playwright lab](migration-lab/README.md) |
+| Recruiter walkthrough | [90-second demo script](docs/demo-script.md) and [fictional sample defects](docs/sample-defects.md) |
+
+## Demo roles (fictional local data)
+
+| Role | Sign-in | Capability |
+| --- | --- | --- |
+| Customer | `customer@qafusion.demo` / `Demo123!` | Create and view own tickets |
+| Agent | `agent@qafusion.demo` / `Demo123!` | Work assigned tickets and receive live update events |
+| Administrator | `admin@qafusion.demo` / `Demo123!` | Assign tickets and manage fictional users |
+
+These are deliberately public, non-secret demo credentials for a disposable local database. Reset only this fictional data with `python -m scripts.reset_demo --yes`; do not use this repository or its reset command against a shared or production database.
+
+## Quickstart
+
+Prerequisite: Python 3.12. From the repository root in PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e '.[test]'
+.\.venv\Scripts\python.exe -m scripts.reset_demo --yes
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000/` for the UI, `http://127.0.0.1:8000/docs` for OpenAPI, and `http://127.0.0.1:8000/api/health` for health. The local default is SQLite with an in-process cache fallback; set `REDIS_URL` only when testing Redis explicitly.
+
+### Tests and browser evidence
+
+In a second terminal, run non-UI tests:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/unit tests/assets tests/api tests/contract tests/websocket tests/database
+```
+
+Install Chromium in the project-local cache (rather than a global cache), then run UI tests:
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = (Join-Path (Get-Location) ".playwright-browsers")
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe -m pytest tests/ui_playwright -m ui
+```
+
+Playwright’s [browser-installation guidance](https://playwright.dev/python/docs/browsers) explains the browser download. Failure screenshots, videos, and traces are retained under `test-results/playwright`; CI uploads that directory with its Allure results. Allure result files are written to `allure-results` when `--alluredir=allure-results` is supplied.
+
+### API, performance, and containers
+
+With the local server running, use the supported REST collection:
+
+```powershell
+npx --yes newman@6 run postman/QAFusion.postman_collection.json -e postman/local.postman_environment.json --reporters cli
+```
+
+Newman 6 does **not** execute WebSocket requests; use the separate [`postman/QAFusion.websocket.postman_collection.json`](postman/QAFusion.websocket.postman_collection.json) in Postman desktop as documented in [`postman/README.md`](postman/README.md). For the local-only JMeter baseline, follow [`performance/README.md`](performance/README.md) and run the existing plan, for example:
+
+```powershell
+jmeter.bat -n -t performance/qafusion-baseline.jmx -Jprotocol=http -Jhost=127.0.0.1 -Jport=8000 -l performance/results/run-001/qafusion.jtl -e -o performance/results/run-001/html
+```
+
+JMeter and Java are external prerequisites; this is a light local baseline, not a capacity claim. [`docker-compose.yml`](docker-compose.yml) starts the app with Redis and MySQL for local integration exploration:
+
+```powershell
+docker compose up --build
+```
+
+Docker is not required for the SQLite quickstart. Its Compose defaults are local-only and must not be treated as production credentials.
+
+## CI and reports
+
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs lint; unit/assets, API, contract, WebSocket, database, UI, and Newman lanes; and uploads `allure-results`, `coverage.xml`, `test-results/playwright`, `newman/report.html`, and a 14-day consolidated `ci-evidence` artifact. The Java/.NET migration lane is manual because Maven and NuGet are external dependencies; it does not represent a locally verified build unless its workflow run is available for review.
+
+## Deploy only after your own setup
+
+This repository includes a free-profile Render blueprint in [`render.yaml`](render.yaml), but it is **not deployed by this repository**. A recruiter can inspect the source and docs, run it locally, or fork it and connect a user-owned GitHub repository and Render account. After Render creates the service, its URL pattern will be:
+
+```text
+https://<render-service>.onrender.com/
+https://<render-service>.onrender.com/docs
+https://<render-service>.onrender.com/api/health
+```
+
+The free profile can cold-start, stores SQLite only in ephemeral `/tmp`, and has no hosted external Redis or MySQL in this configuration. The deployer must own the GitHub/Render setup, review generated `SECRET_KEY` handling, and accept those demo-only limits before sharing an instance. See [architecture](docs/architecture.md) for the local Compose versus Render comparison and [`k8s/README.md`](k8s/README.md) for the non-production Kubernetes example.
+
+## Contact
+
+Charlize Jamila A. Paw — [LinkedIn](https://www.linkedin.com/in/charlizepaw/)

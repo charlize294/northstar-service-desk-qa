@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qafusion-service-desk"
+version = "0.1.0"
+description = "A recruiter-ready service desk and quality engineering portfolio"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "email-validator>=2.3,<3",
+  "fastapi>=0.116,<1",
+  "httpx>=0.28,<1",
+  "jinja2>=3.1,<4",
+  "pydantic-settings>=2.10,<3",
+  "pymysql>=1.1,<2",
+  "python-multipart>=0.0.20,<1",
+  "redis>=6,<7",
+  "sqlalchemy>=2.0,<3",
+  "uvicorn[standard]>=0.35,<1",
+]
+
+[project.optional-dependencies]
+test = [
+  "allure-pytest>=2.15,<3",
+  "beautifulsoup4>=4.13,<5",
+  "jsonschema>=4.25,<5",
+  "playwright>=1.54,<2",
+  "pytest>=8.4,<10",
+  "pytest-asyncio>=1.1,<2",
+  "pytest-cov>=6.2,<8",
+  "pytest-playwright>=0.7,<1",
+  "pyyaml>=6.0,<7",
+  "ruff>=0.12,<1",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers -p no:cacheprovider --output=test-results/playwright --screenshot=only-on-failure --video=retain-on-failure --tracing=retain-on-failure"
+testpaths = ["tests"]
+filterwarnings = [
+  "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+]
+markers = [
+  "ui: browser-based UI automation",
+  "integration: tests that need running infrastructure",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]

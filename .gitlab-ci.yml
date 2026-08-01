@@ -1,0 +1,73 @@
+stages:
+  - quality
+  - api
+  - ui
+  - report
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+default:
+  image: python:3.12-bookworm
+  before_script:
+    - python -m pip install --upgrade pip
+    - python -m pip install '.[test]'
+
+cache:
+  key:
+    files:
+      - pyproject.toml
+  paths:
+    - .cache/pip
+    - .cache/ms-playwright
+
+quality:
+  stage: quality
+  script: |
+    ruff check .
+    pytest tests/unit tests/assets --cov=app --cov-report=xml:coverage.xml --alluredir=allure-results
+  artifacts:
+    when: always
+    paths:
+      - allure-results
+      - coverage.xml
+
+api:
+  stage: api
+  script: |
+    pytest tests/api tests/contract tests/websocket tests/database --alluredir=allure-results
+  artifacts:
+    when: always
+    paths:
+      - allure-results
+
+ui:
+  stage: ui
+  variables:
+    PLAYWRIGHT_BROWSERS_PATH: "$CI_PROJECT_DIR/.cache/ms-playwright"
+  script: |
+    python -m playwright install --with-deps chromium
+    pytest tests/ui_playwright -m ui --alluredir=allure-results
+  artifacts:
+    when: always
+    paths:
+      - allure-results
+      - test-results/playwright
+
+report:
+  stage: report
+  needs:
+    - job: quality
+      artifacts: true
+    - job: api
+      artifacts: true
+    - job: ui
+      artifacts: true
+  script: |
+    mkdir -p ci-evidence
+    cp -R allure-results ci-evidence/allure-results || true
+    cp -R test-results/playwright ci-evidence/playwright || true
+  artifacts:
+    when: always
+    paths:
+      - ci-evidence

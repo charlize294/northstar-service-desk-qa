@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block guest_content %}
+  <section class="login-shell" aria-labelledby="login-title">
+    <div class="login-story">
+      <a class="brand brand--light" href="/login" aria-label="QAFusion sign in">
+        <span class="brand__mark" aria-hidden="true">Q</span>
+        <span>QAFusion</span>
+      </a>
+      <div>
+        <h2>Quality engineering, end to end.</h2>
+        <p>One realistic workflow connecting UI, API, contract, WebSocket, database, performance, and delivery automation.</p>
+      </div>
+      <dl class="login-proof">
+        <div><dt>Live API</dt><dd>OpenAPI-backed</dd></div>
+        <div><dt>Realtime</dt><dd>WebSocket events</dd></div>
+        <div><dt>Delivery</dt><dd>CI and containers</dd></div>
+      </dl>
+    </div>
+    <div class="login-panel">
+      <div class="login-panel__content">
+        <h1 id="login-title">Sign in to the service desk</h1>
+        <p class="page-intro">Explore the same workflows covered by the automated test suites.</p>
+        {% if error %}<div class="alert alert--error" role="alert">{{ error }}</div>{% endif %}
+        <form class="form-stack" action="/login" method="post">
+          <div class="field">
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="username" required autofocus>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+          </div>
+          <button class="button button--primary button--wide" type="submit">Sign in</button>
+        </form>
+        <section class="demo-accounts" aria-labelledby="demo-accounts-title">
+          <div class="section-heading">
+            <h2 id="demo-accounts-title">Demo accounts</h2>
+            <span>Password: <code>Demo123!</code></span>
+          </div>
+          <button class="demo-account" type="button" data-demo-email="customer@qafusion.demo">
+            <span><strong>Customer</strong><small>customer@qafusion.demo</small></span><span aria-hidden="true">Use</span>
+          </button>
+          <button class="demo-account" type="button" data-demo-email="agent@qafusion.demo">
+            <span><strong>Agent</strong><small>agent@qafusion.demo</small></span><span aria-hidden="true">Use</span>
+          </button>
+          <button class="demo-account" type="button" data-demo-email="admin@qafusion.demo">
+            <span><strong>Administrator</strong><small>admin@qafusion.demo</small></span><span aria-hidden="true">Use</span>
+          </button>
+        </section>
+      </div>
+    </div>
+  </section>
+{% endblock %}

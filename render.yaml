@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: qafusion-service-desk
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: demo
+      - key: DATABASE_URL
+        value: sqlite:////tmp/qafusion-demo.db
+      - key: DEMO_DATA_RESET_ON_START
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true

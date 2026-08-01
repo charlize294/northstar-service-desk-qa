@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: qafusion-service-desk-config
+  labels:
+    app.kubernetes.io/name: qafusion-service-desk
+    app.kubernetes.io/part-of: qafusion-demo
+data:
+  APP_ENV: docker
+  DATABASE_URL: sqlite:////app/data/qafusion-demo.db
+  DEMO_DATA_RESET_ON_START: "false"

@@ -1,0 +1,193 @@
+import json
+from pathlib import Path
+from urllib.parse import urlparse
+from xml.etree import ElementTree
+
+ROOT = Path(__file__).resolve().parents[2]
+POSTMAN = ROOT / "postman"
+PERFORMANCE = ROOT / "performance"
+
+
+def _requests(items):
+    for item in items:
+        if "request" in item:
+            yield item
+        yield from _requests(item.get("item", []))
+
+
+def _script(item, event_name):
+    return "\n".join(
+        line
+        for event in item.get("event", [])
+        if event.get("listen") == event_name
+        for line in event.get("script", {}).get("exec", [])
+    )
+
+
+def _raw_url(item):
+    url = item["request"]["url"]
+    return url if isinstance(url, str) else url["raw"]
+
+
+def test_postman_rest_collection_covers_chained_positive_and_negative_flows():
+    collection = json.loads(
+        (POSTMAN / "QAFusion.postman_collection.json").read_text(encoding="utf-8")
+    )
+
+    assert collection["info"]["schema"].endswith("collection/v2.1.0/collection.json")
+    requests = {item["name"]: item for item in _requests(collection["item"])}
+    expected = {
+        "Service health",
+        "Customer authentication",
+        "Create customer ticket",
+        "Agent authentication",
+        "Admin authentication for assignment",
+        "Assign ticket to agent",
+        "Update ticket status",
+        "List and filter tickets",
+        "Reject invalid credentials",
+        "Forbid customer admin access",
+    }
+    assert expected <= requests.keys()
+
+    for item in requests.values():
+        assert urlparse(_raw_url(item).replace("{{baseUrl}}", "http://localhost")).scheme in {
+            "http",
+            "https",
+        }
+        tests = _script(item, "test")
+        assert "pm.response.to.have.status" in tests
+        assert "pm.response.responseTime" in tests
+        assert "jsonSchema" in tests
+
+    assert 'set("customerToken"' in _script(requests["Customer authentication"], "test")
+    assert "{{customerToken}}" in json.dumps(requests["Create customer ticket"])
+    assert 'set("ticketId"' in _script(requests["Create customer ticket"], "test")
+    assert 'set("agentToken"' in _script(requests["Agent authentication"], "test")
+    assert 'set("agentId"' in _script(requests["Agent authentication"], "test")
+    assert 'set("adminToken"' in _script(
+        requests["Admin authentication for assignment"], "test"
+    )
+    assert "{{ticketId}}" in _raw_url(requests["Assign ticket to agent"])
+    assert "{{agentId}}" in json.dumps(requests["Assign ticket to agent"])
+    assert "{{adminToken}}" in json.dumps(requests["Assign ticket to agent"])
+    assert "{{ticketId}}" in _raw_url(requests["Update ticket status"])
+    assert requests["Reject invalid credentials"]["request"]["body"]["raw"].find(
+        "DefinitelyWrong"
+    ) >= 0
+    assert "{{customerToken}}" in json.dumps(requests["Forbid customer admin access"])
+
+
+def test_postman_environment_and_websocket_example_are_safe_and_separate():
+    environment = json.loads(
+        (POSTMAN / "local.postman_environment.json").read_text(encoding="utf-8")
+    )
+    values = {entry["key"]: entry.get("value", "") for entry in environment["values"]}
+    assert values["baseUrl"] == "http://127.0.0.1:8000"
+    assert values["customerEmail"].endswith("@qafusion.demo")
+    assert values["agentEmail"].endswith("@qafusion.demo")
+    assert values["adminEmail"].endswith("@qafusion.demo")
+    assert (
+        values["customerPassword"]
+        == values["agentPassword"]
+        == values["adminPassword"]
+        == "Demo123!"
+    )
+    assert (
+        values["customerToken"]
+        == values["agentToken"]
+        == values["adminToken"]
+        == values["ticketId"]
+        == ""
+    )
+
+    websocket = json.loads(
+        (POSTMAN / "QAFusion.websocket.postman_collection.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert websocket["info"]["schema"].endswith("collection/v2.1.0/collection.json")
+    websocket_requests = list(_requests(websocket["item"]))
+    assert len(websocket_requests) == 1
+    assert _raw_url(websocket_requests[0]).startswith("{{wsBaseUrl}}/ws/tickets?token=")
+    assert not any(
+        _raw_url(item).startswith(("ws://", "wss://"))
+        for item in _requests(
+            json.loads(
+                (POSTMAN / "QAFusion.postman_collection.json").read_text(
+                    encoding="utf-8"
+                )
+            )["item"]
+        )
+    )
+
+
+def test_jmeter_baseline_has_expected_load_model_flow_and_checks():
+    root = ElementTree.parse(PERFORMANCE / "qafusion-baseline.jmx").getroot()
+
+    thread_group = root.find(".//ThreadGroup")
+    assert thread_group is not None
+    properties = {
+        prop.attrib["name"]: (prop.text or "")
+        for prop in thread_group
+        if prop.tag.endswith("Prop") and "name" in prop.attrib
+    }
+    assert properties["ThreadGroup.num_threads"] == "10"
+    assert properties["ThreadGroup.ramp_time"] == "10"
+    loop_count = thread_group.find(
+        ".//stringProp[@name='LoopController.loops']"
+    )
+    assert loop_count is not None and loop_count.text == "2"
+
+    samplers = {
+        sampler.attrib["testname"]: sampler
+        for sampler in root.findall(".//HTTPSamplerProxy")
+    }
+    assert {
+        "Acquire customer token",
+        "Create unique ticket",
+        "Search high priority tickets",
+    } <= samplers.keys()
+    paths = {
+        sampler.find("./stringProp[@name='HTTPSampler.path']").text
+        for sampler in samplers.values()
+    }
+    assert {"/api/auth/token", "/api/tickets"} <= paths
+
+    extractors = {
+        extractor.find("./stringProp[@name='JSONPostProcessor.referenceNames']").text
+        for extractor in root.findall(".//JSONPostProcessor")
+    }
+    assert {"access_token", "ticket_id"} <= extractors
+    assert len(root.findall(".//ResponseAssertion")) >= 6
+    assert not root.findall(".//ResultCollector")
+
+    defaults = root.find(".//ConfigTestElement[@testname='HTTP Request Defaults']")
+    assert defaults is not None
+    defaults_xml = ElementTree.tostring(defaults, encoding="unicode")
+    assert "${protocol}" in defaults_xml
+    assert "${host}" in defaults_xml
+    assert "${port}" in defaults_xml
+    assert "connect_timeout" in defaults_xml
+    assert "response_timeout" in defaults_xml
+
+
+def test_asset_readmes_document_execution_limits_thresholds_and_cleanup():
+    postman_readme = (POSTMAN / "README.md").read_text(encoding="utf-8").lower()
+    assert all(
+        phrase in postman_readme
+        for phrase in ("newman", "websocket", "response-time", "reset", "html")
+    )
+
+    performance_readme = (PERFORMANCE / "README.md").read_text(encoding="utf-8").lower()
+    assert all(
+        phrase in performance_readme
+        for phrase in (
+            "non-gui",
+            "html report",
+            "local portfolio baseline",
+            "not a capacity",
+            "reset",
+            "error rate",
+        )
+    )

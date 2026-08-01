@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+  <header class="page-header page-header--compact">
+    <div><a class="back-link" href="/dashboard">← Ticket queue</a><div class="ticket-heading"><span>#{{ "%04d"|format(ticket.id) }}</span><h1>{{ ticket.title }}</h1></div><p>{{ ticket.description }}</p></div>
+  </header>
+  {% if request.query_params.get('updated') %}<div class="alert alert--success" role="status">Ticket updated successfully.</div>{% endif %}
+  {% if request.query_params.get('assigned') %}<div class="alert alert--success" role="status">Agent assigned successfully.</div>{% endif %}
+  <div class="detail-grid">
+    <section class="detail-surface" aria-labelledby="ticket-details-title">
+      <h2 id="ticket-details-title">Ticket details</h2>
+      <dl class="detail-list">
+        <div><dt>Customer</dt><dd>{{ ticket.customer.name }}<small>{{ ticket.customer.email }}</small></dd></div>
+        <div><dt>Priority</dt><dd><span class="chip chip--priority-{{ ticket.priority }}">{{ ticket.priority|title }}</span></dd></div>
+        <div><dt>Status</dt><dd><span class="chip chip--status-{{ ticket.status }}" data-ticket-status>{{ ticket.status|replace('_',' ')|title }}</span></dd></div>
+        <div><dt>Assignee</dt><dd>{{ ticket.assignee.name if ticket.assignee else 'Unassigned' }}</dd></div>
+        <div><dt>Created</dt><dd>{{ ticket.created_at|short_datetime }}</dd></div>
+        <div><dt>Last updated</dt><dd>{{ ticket.updated_at|short_datetime }}</dd></div>
+      </dl>
+    </section>
+    <aside class="action-stack">
+      {% if user.role in ['agent','admin'] %}
+        <section class="action-surface"><h2>Update ticket</h2><form class="form-stack" action="/tickets/{{ ticket.id }}/update" method="post"><div class="field"><label for="status">Status</label><select id="status" name="status">{% for value, label in [('open','Open'),('in_progress','In progress'),('resolved','Resolved')] %}<option value="{{ value }}"{% if ticket.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="field"><label for="priority">Priority</label><select id="priority" name="priority">{% for value in ['low','medium','high'] %}<option value="{{ value }}"{% if ticket.priority == value %} selected{% endif %}>{{ value|title }}</option>{% endfor %}</select></div><button class="button button--primary button--wide" type="submit">Update ticket</button></form></section>
+      {% endif %}
+      {% if user.role == 'admin' %}
+        <section class="action-surface"><h2>Assign agent</h2><form class="form-stack" action="/tickets/{{ ticket.id }}/assign" method="post"><div class="field"><label for="assignee_id">Agent</label><select id="assignee_id" name="assignee_id">{% for agent in agents %}<option value="{{ agent.id }}"{% if ticket.assignee_id == agent.id %} selected{% endif %}>{{ agent.name }}</option>{% endfor %}</select></div><button class="button button--secondary button--wide" type="submit">Assign agent</button></form></section>
+      {% endif %}
+    </aside>
+  </div>
+{% endblock %}

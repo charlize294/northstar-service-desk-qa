@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+  <header class="page-header page-header--compact">
+    <div><a class="back-link" href="/dashboard">← Ticket queue</a><h1>Create a support ticket</h1><p>Describe the request clearly so it can be triaged quickly.</p></div>
+  </header>
+  <section class="form-surface">
+    <form class="form-stack" action="/tickets/new" method="post">
+      <div class="field"><label for="title">Title</label><input id="title" name="title" minlength="3" maxlength="160" required></div>
+      <div class="field"><label for="description">Description</label><textarea id="description" name="description" rows="7" minlength="10" maxlength="4000" required></textarea><small>Include the impact and what you expected to happen.</small></div>
+      <div class="field"><label for="priority">Priority</label><select id="priority" name="priority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div>
+      <div class="form-actions"><a class="button button--secondary" href="/dashboard">Cancel</a><button class="button button--primary" type="submit">Create ticket</button></div>
+    </form>
+  </section>
+{% endblock %}

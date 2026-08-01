@@ -1,0 +1,296 @@
+from datetime import datetime
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from starlette.templating import Jinja2Templates
+
+from app.models import User
+from app.security import AuthenticationError, create_access_token, read_access_token
+from app.services.auth import authenticate, create_user, require_role
+from app.services.events import TicketEvent
+from app.services.tickets import (
+    assign_ticket,
+    create_ticket,
+    get_ticket,
+    list_tickets,
+    update_ticket,
+)
+
+router = APIRouter(include_in_schema=False)
+templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
+
+
+def short_datetime(value: datetime) -> str:
+    return value.strftime("%b %d, %Y · %H:%M")
+
+
+templates.env.filters["short_datetime"] = short_datetime
+
+
+def current_user(request: Request, session: Session) -> User | None:
+    token = request.cookies.get("qafusion_session")
+    if not token:
+        return None
+    try:
+        claims = read_access_token(token, request.app.state.settings.secret_key)
+    except AuthenticationError:
+        return None
+    user = session.get(User, claims["sub"])
+    if user is None or user.role != claims["role"]:
+        return None
+    return user
+
+
+def login_redirect() -> RedirectResponse:
+    return RedirectResponse("/login", status_code=303)
+
+
+def template_context(request: Request, user: User | None, **values):
+    context = {"request": request, "user": user, **values}
+    if user is not None:
+        context["ws_token"] = create_access_token(
+            user.id,
+            user.role,
+            request.app.state.settings.secret_key,
+        )
+    return context
+
+
+@router.get("/", response_class=HTMLResponse)
+def index(request: Request):
+    with request.app.state.session_factory() as session:
+        user = current_user(request, session)
+    return RedirectResponse("/dashboard" if user else "/login", status_code=303)
+
+
+@router.get("/login", response_class=HTMLResponse)
+def login_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "login.html",
+        template_context(request, None, error=None, page_title="Sign in"),
+    )
+
+
+@router.post("/login", response_class=HTMLResponse)
+def login(
+    request: Request,
+    email: str = Form(),
+    password: str = Form(),
+):
+    with request.app.state.session_factory() as session:
+        try:
+            user = authenticate(session, email, password)
+        except AuthenticationError as exc:
+            return templates.TemplateResponse(
+                request,
+                "login.html",
+                template_context(request, None, error=str(exc), page_title="Sign in"),
+                status_code=401,
+            )
+        token = create_access_token(
+            user.id,
+            user.role,
+            request.app.state.settings.secret_key,
+        )
+    response = RedirectResponse("/dashboard", status_code=303)
+    response.set_cookie(
+        "qafusion_session",
+        token,
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+        max_age=8 * 60 * 60,
+    )
+    return response
+
+
+@router.post("/logout")
+def logout():
+    response = RedirectResponse("/login", status_code=303)
+    response.delete_cookie("qafusion_session")
+    return response
+
+
+@router.get("/dashboard", response_class=HTMLResponse)
+def dashboard(
+    request: Request,
+    status: Literal["open", "in_progress", "resolved"] | None = None,
+    priority: Literal["low", "medium", "high"] | None = None,
+    search: str | None = None,
+):
+    with request.app.state.session_factory() as session:
+        user = current_user(request, session)
+        if user is None:
+            return login_redirect()
+        all_tickets = list_tickets(session, user)
+        filtered_tickets = list_tickets(
+            session,
+            user,
+            status=status,
+            priority=priority,
+            search=search,
+        )
+        counts = {
+            ticket_status: sum(ticket.status == ticket_status for ticket in all_tickets)
+            for ticket_status in ("open", "in_progress", "resolved")
+        }
+        return templates.TemplateResponse(
+            request,
+            "dashboard.html",
+            template_context(
+                request,
+                user,
+                page_title="Ticket queue",
+                tickets=filtered_tickets,
+                counts=counts,
+                filters={
+                    "status": status or "",
+                    "priority": priority or "",
+                    "search": search or "",
+                },
+            ),
+        )
+
+
+@router.get("/tickets/new", response_class=HTMLResponse)
+def new_ticket_page(request: Request):
+    with request.app.state.session_factory() as session:
+        user = current_user(request, session)
+        if user is None:
+            return login_redirect()
+        return templates.TemplateResponse(
+            request,
+            "ticket_form.html",
+            template_context(request, user, page_title="Create a support ticket"),
+        )
+
+
+@router.post("/tickets/new")
+def new_ticket(
+    request: Request,
+    title: str = Form(min_length=3, max_length=160),
+    description: str = Form(min_length=10, max_length=4000),
+    priority: Literal["low", "medium", "high"] = Form(),
+):
+    with request.app.state.session_factory() as session:
+        user = current_user(request, session)
+        if user is None:
+            return login_redirect()
+        ticket = create_ticket(
+            session,
+            user,
+            title=title,
+            description=description,
+            priority=priority,
+        )
+    return RedirectResponse(f"/tickets/{ticket.id}", status_code=303)
+
+
+@router.get("/tickets/{ticket_id}", response_class=HTMLResponse)
+def ticket_detail(request: Request, ticket_id: int):
+    with request.app.state.session_factory() as session:
+        user = current_user(request, session)
+        if user is None:
+            return login_redirect()
+        ticket = get_ticket(session, user, ticket_id)
+        agents = list(
+            session.scalars(select(User).where(User.role == "agent").order_by(User.name)).all()
+        )
+        return templates.TemplateResponse(
+            request,
+            "ticket_detail.html",
+            template_context(
+                request,
+                user,
+                page_title=ticket.title,
+                ticket=ticket,
+                agents=agents,
+            ),
+        )
+
+
+@router.post("/tickets/{ticket_id}/update")
+async def web_update_ticket(
+    request: Request,
+    ticket_id: int,
+    status: Literal["open", "in_progress", "resolved"] = Form(),
+    priority: Literal["low", "medium", "high"] = Form(),
+):
+    with request.app.state.session_factory() as session:
+        user = current_user(request, session)
+        if user is None:
+            return login_redirect()
+        ticket = update_ticket(
+            session,
+            user,
+            ticket_id,
+            status=status,
+            priority=priority,
+        )
+        await request.app.state.ticket_events.publish(
+            TicketEvent.updated(ticket.id, ticket.status, user.email)
+        )
+    return RedirectResponse(f"/tickets/{ticket_id}?updated=1", status_code=303)
+
+
+@router.post("/tickets/{ticket_id}/assign")
+def web_assign_ticket(
+    request: Request,
+    ticket_id: int,
+    assignee_id: int = Form(),
+):
+    with request.app.state.session_factory() as session:
+        user = current_user(request, session)
+        if user is None:
+            return login_redirect()
+        assign_ticket(session, user, ticket_id, assignee_id=assignee_id)
+    return RedirectResponse(f"/tickets/{ticket_id}?assigned=1", status_code=303)
+
+
+@router.get("/admin/users", response_class=HTMLResponse)
+def users_page(request: Request, created: int | None = None):
+    with request.app.state.session_factory() as session:
+        user = current_user(request, session)
+        if user is None:
+            return login_redirect()
+        require_role(user, "admin")
+        users = list(session.scalars(select(User).order_by(User.role, User.name)).all())
+        return templates.TemplateResponse(
+            request,
+            "admin_users.html",
+            template_context(
+                request,
+                user,
+                page_title="User management",
+                users=users,
+                created=bool(created),
+            ),
+        )
+
+
+@router.post("/admin/users")
+def web_create_user(
+    request: Request,
+    name: str = Form(min_length=2, max_length=120),
+    email: str = Form(),
+    role: Literal["customer", "agent", "admin"] = Form(),
+    password: str = Form(min_length=8, max_length=128),
+):
+    with request.app.state.session_factory() as session:
+        user = current_user(request, session)
+        if user is None:
+            return login_redirect()
+        create_user(
+            session,
+            user,
+            email=email,
+            name=name,
+            role=role,
+            password=password,
+        )
+    return RedirectResponse("/admin/users?created=1", status_code=303)

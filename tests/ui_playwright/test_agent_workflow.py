@@ -51,6 +51,25 @@ def test_agent_queue_controls_fit_common_laptop_viewport(live_server_url, page):
     assert document_width <= viewport_width
 
 
+def test_agent_queue_clear_link_stays_inside_filter_panel(live_server_url, page):
+    page.set_viewport_size({"width": 1280, "height": 720})
+    login = LoginPage(page, live_server_url)
+    login.open()
+    login.sign_in("agent@qafusion.demo")
+
+    DashboardPage(page).expect_ready()
+    filter_panel_locator = page.locator(".queue-toolbar")
+    filter_panel = filter_panel_locator.bounding_box()
+    clear_link = page.get_by_role("link", name="Clear", exact=True).bounding_box()
+    panel_right_padding = filter_panel_locator.evaluate(
+        "element => parseFloat(getComputedStyle(element).paddingRight)"
+    )
+
+    assert filter_panel is not None and clear_link is not None
+    panel_content_right = filter_panel["x"] + filter_panel["width"] - panel_right_padding
+    assert clear_link["x"] + clear_link["width"] <= panel_content_right
+
+
 def test_ticket_detail_uses_full_primary_grid_column(live_server_url, page):
     login = LoginPage(page, live_server_url)
     login.open()

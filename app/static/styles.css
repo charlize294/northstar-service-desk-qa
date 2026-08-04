@@ -175,10 +175,11 @@ tbody tr.is-realtime-updated { animation: updated-row 1.8s ease-out; }
 @keyframes updated-row { 0% { background: #dff8ef; } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 
-@media (max-width: 1240px) {
+@media (max-width: 1320px) {
   .queue-toolbar { align-items: stretch; flex-direction: column; }
   .filter-form { align-items: stretch; flex-wrap: wrap; }
-  .filter-form .field, .filter-form .field--search { min-width: 180px; flex: 1; }
+  .filter-form .field { min-width: 135px; flex: 1 1 135px; }
+  .filter-form .field--search { min-width: 220px; flex: 2 1 220px; }
 }
 
 @media (max-width: 1020px) {

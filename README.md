@@ -1,5 +1,8 @@
 # Northstar Internal Services — QA Automation Portfolio
 
+[![CI](https://github.com/charlize294/northstar-service-desk-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/charlize294/northstar-service-desk-qa/actions/workflows/ci.yml)
+[![Allure Report](https://img.shields.io/badge/Allure_Report-view_public_report-ff2a6d)](https://charlize294.github.io/northstar-service-desk-qa/)
+
 **Northstar Internal Services is a fictional product:** an intentionally small internal service-desk test target paired with an executable QA automation portfolio, not a production help desk. It demonstrates role-aware request handling, categorized service areas, API and WebSocket checks, browser and accessibility coverage, performance baselines, and CI artifact definitions a reviewer can inspect.
 
 **Primary stack:** Python, pytest + Playwright; FastAPI, OpenAPI, and WebSocket; SQL; Postman/Newman; JMeter; Docker, Redis, and MySQL; GitHub Actions, Allure, and Kubernetes; plus a Java Selenium / C# Playwright migration lab. Start with the [architecture](docs/architecture.md), then use the [quick evidence](#quick-evidence) and [coverage matrix](docs/coverage-matrix.md) to trace each claim to an executable asset.
@@ -14,9 +17,25 @@
 | Product behavior | Northstar request creation, service-area filtering, updates, and persisted activity in [`app/`](app/) |
 | QA design | [risk-based test strategy](docs/test-strategy.md) and [coverage matrix](docs/coverage-matrix.md) |
 | Executable automation | [`tests/`](tests/), [`postman/`](postman/), and [`performance/`](performance/) |
-| CI evidence | [workflow](.github/workflows/ci.yml): Allure, coverage, browser evidence, Newman HTML |
+| CI evidence | [Public Allure report](https://charlize294.github.io/northstar-service-desk-qa/), [workflow](.github/workflows/ci.yml), coverage, browser evidence, and Newman HTML |
 | Migration range | [Java Selenium and C# Playwright lab](migration-lab/README.md) |
 | Recruiter walkthrough | [90-second demo script](docs/demo-script.md) and [fictional sample defects](docs/sample-defects.md) |
+
+## Portfolio preview
+
+These screenshots show the fictional test target exercised by the Playwright and API suites.
+
+### Agent service queue
+
+![Northstar agent service queue with status and service-area filters](docs/images/service-queue-desktop.png)
+
+### Request details on desktop
+
+![Northstar request details and update controls on desktop](docs/images/request-detail-desktop.png)
+
+### Request details on mobile
+
+![Northstar responsive request details on a mobile viewport](docs/images/request-detail-mobile.png)
 
 ## Demo roles (fictional local data)
 
@@ -60,7 +79,7 @@ $env:PLAYWRIGHT_BROWSERS_PATH = (Join-Path (Get-Location) ".playwright-browsers"
 .\.venv\Scripts\python.exe -m pytest tests/ui_playwright -m ui
 ```
 
-Playwright’s [browser-installation guidance](https://playwright.dev/python/docs/browsers) explains the browser download. Failure screenshots, videos, and traces are retained under `test-results/playwright`; CI uploads that directory with its Allure results. Allure result files are written to `allure-results` when `--alluredir=allure-results` is supplied.
+Playwright’s [browser-installation guidance](https://playwright.dev/python/docs/browsers) explains the browser download. Failure screenshots, videos, and traces are retained under `test-results/playwright`; CI uploads that directory and its Allure results as separate artifacts. Allure result files are written to `allure-results` when `--alluredir=allure-results` is supplied.
 
 ### API, performance, and containers
 

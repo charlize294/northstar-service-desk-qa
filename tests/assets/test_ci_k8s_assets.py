@@ -43,6 +43,68 @@ def test_github_actions_covers_quality_api_ui_reports_and_optional_migration_lab
         for step in ui_steps
     )
 
+    allure_artifacts = {
+        step.get("with", {}).get("name")
+        for job_name in ("quality", "api", "ui")
+        for step in jobs[job_name]["steps"]
+        if step.get("uses", "").startswith("actions/upload-artifact@")
+    }
+    assert {
+        "allure-results-quality",
+        "allure-results-api",
+        "allure-results-ui",
+    } <= allure_artifacts
+
+    report_steps = jobs["report"]["steps"]
+    allure_download = next(
+        step
+        for step in report_steps
+        if step.get("name") == "Download Allure result artifacts"
+    )
+    assert allure_download["with"]["pattern"] == "allure-results-*"
+    assert allure_download["with"]["merge-multiple"] is True
+    result_guard = next(
+        step
+        for step in report_steps
+        if step.get("name") == "Refuse to publish an empty Allure report"
+    )
+    assert "*-result.json" in result_guard["run"]
+    assert "exit 1" in result_guard["run"]
+    generate_report = next(
+        step
+        for step in report_steps
+        if step.get("name") == "Generate public Allure report"
+    )
+    assert "allure-commandline@2.34.1" in generate_report["run"]
+    pages_condition = (
+        "github.ref == 'refs/heads/main' && github.event_name != 'pull_request'"
+    )
+    pages_upload = next(
+        step
+        for step in report_steps
+        if step.get("name") == "Upload Allure report for GitHub Pages"
+    )
+    assert pages_upload["uses"] == "actions/upload-pages-artifact@v3"
+    assert pages_upload["if"] == pages_condition
+
+    pages_job = jobs["deploy-pages"]
+    assert pages_job["needs"] == "report"
+    assert pages_job["permissions"] == {"pages": "write", "id-token": "write"}
+    assert pages_job["environment"]["name"] == "github-pages"
+    assert pages_job["if"] == pages_condition
+    configure_pages = next(
+        step
+        for step in pages_job["steps"]
+        if step.get("name") == "Configure GitHub Pages"
+    )
+    assert configure_pages["uses"] == "actions/configure-pages@v5"
+    deploy_pages = next(
+        step
+        for step in pages_job["steps"]
+        if step.get("name") == "Deploy Allure report to GitHub Pages"
+    )
+    assert deploy_pages["uses"] == "actions/deploy-pages@v4"
+
     pytest_commands = [
         step["run"]
         for job_name in ("quality", "api", "ui")

@@ -1,8 +1,20 @@
 import re
+import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
+PUBLIC_ALLURE_REPORT = "https://charlize294.github.io/northstar-service-desk-qa/"
+PORTFOLIO_SCREENSHOTS = (
+    "docs/images/service-queue-desktop.png",
+    "docs/images/request-detail-desktop.png",
+    "docs/images/request-detail-mobile.png",
+)
+EXPECTED_SCREENSHOT_DIMENSIONS = {
+    "docs/images/service-queue-desktop.png": (1280, 720),
+    "docs/images/request-detail-desktop.png": (1265, 712),
+    "docs/images/request-detail-mobile.png": (375, 812),
+}
 
 
 def _read(relative_path: str) -> str:
@@ -91,6 +103,36 @@ def test_recruiter_docs_reference_existing_local_assets_and_are_not_placeholder_
     ):
         assert (ROOT / path).exists()
         assert path in readme
+
+
+def test_readme_links_public_allure_report_and_committed_portfolio_screenshots():
+    readme = _read("README.md")
+
+    assert PUBLIC_ALLURE_REPORT in readme
+    assert "portfolio preview" in readme.lower()
+    for relative_path in PORTFOLIO_SCREENSHOTS:
+        screenshot = ROOT / relative_path
+        assert screenshot.exists()
+        assert screenshot.stat().st_size > 10_000
+        assert relative_path in readme
+
+
+def test_portfolio_screenshots_are_valid_pngs_with_expected_dimensions():
+    for relative_path, expected_dimensions in EXPECTED_SCREENSHOT_DIMENSIONS.items():
+        image_bytes = (ROOT / relative_path).read_bytes()
+
+        assert image_bytes[:8] == b"\x89PNG\r\n\x1a\n"
+        assert image_bytes[12:16] == b"IHDR"
+        assert struct.unpack(">II", image_bytes[16:24]) == expected_dimensions
+
+
+def test_readme_describes_playwright_and_allure_outputs_as_separate_ci_artifacts():
+    readme = _read("README.md")
+
+    assert (
+        "CI uploads that directory and its Allure results as separate artifacts."
+        in readme
+    )
 
 
 def test_mit_license_names_the_portfolio_author_and_year():

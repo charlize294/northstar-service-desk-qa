@@ -4,6 +4,7 @@ docs/superpowers/
 __pycache__/
 *.py[cod]
 *.egg-info/
+build/
 *.db
 .env
 .pytest_cache/

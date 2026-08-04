@@ -33,10 +33,14 @@ test = [
   "pytest-playwright>=0.7,<1",
   "pyyaml>=6.0,<7",
   "ruff>=0.12,<1",
+  "setuptools>=75",
 ]
 
 [tool.setuptools.packages.find]
 include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["static/*", "templates/*"]
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers -p no:cacheprovider --output=test-results/playwright --screenshot=only-on-failure --video=retain-on-failure --tracing=retain-on-failure"

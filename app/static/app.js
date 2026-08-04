@@ -33,7 +33,7 @@
         row.classList.remove("is-realtime-updated");
         requestAnimationFrame(() => row.classList.add("is-realtime-updated"));
       }
-      if (liveRegion) liveRegion.textContent = `Ticket ${event.ticket_id} updated to ${formatStatus(event.status)}.`;
+      if (liveRegion) liveRegion.textContent = `Request ${event.ticket_id} updated to ${formatStatus(event.status)}.`;
     });
     socket.addEventListener("close", () => {
       const delay = retryDelays[Math.min(retryIndex, retryDelays.length - 1)];

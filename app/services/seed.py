@@ -15,21 +15,92 @@ DEMO_EMAILS = tuple(user[0] for user in DEMO_USERS)
 DEMO_TICKETS = (
     (
         "Payroll portal access",
-        "New starter cannot open the payroll portal after account activation.",
+        (
+            "I joined the Finance Operations team this week and cannot open the payroll "
+            "portal after completing account activation."
+        ),
         "open",
         "high",
+        "identity_access",
+        None,
+        (
+            (
+                "customer",
+                "ticket.created",
+                (
+                    "Submitted. Business impact: payroll setup is blocked before the "
+                    "next Finance Operations review."
+                ),
+            ),
+        ),
     ),
     (
         "VPN disconnects during calls",
-        "Remote connection drops whenever the video meeting client starts.",
+        (
+            "My Northstar remote connection drops whenever I join a video call from "
+            "the regional planning workspace."
+        ),
         "in_progress",
         "medium",
+        "network_remote_work",
+        "agent",
+        (
+            (
+                "customer",
+                "ticket.created",
+                (
+                    "Submitted. Business impact: I cannot reliably join the weekly "
+                    "regional planning video calls."
+                ),
+            ),
+            ("admin", "ticket.assigned", "Assigned to agent@qafusion.demo"),
+            (
+                "agent",
+                "ticket.updated",
+                (
+                    "status:open->in_progress, work_note: reviewing the VPN client "
+                    "and video-call diagnostics."
+                ),
+            ),
+        ),
     ),
     (
         "Update distribution list",
-        "Add the Customer Success team to the weekly operations digest.",
+        (
+            "Please add the Workplace Services team to the weekly operations digest "
+            "distribution list and its shared workspace."
+        ),
         "resolved",
         "low",
+        "collaboration_tools",
+        "agent",
+        (
+            (
+                "customer",
+                "ticket.created",
+                (
+                    "Submitted. Business impact: Workplace Services is missing the "
+                    "weekly operations digest and workspace updates."
+                ),
+            ),
+            ("admin", "ticket.assigned", "Assigned to agent@qafusion.demo"),
+            (
+                "agent",
+                "ticket.updated",
+                (
+                    "status:open->in_progress, work_note: confirming the distribution "
+                    "list owner and workspace membership."
+                ),
+            ),
+            (
+                "agent",
+                "ticket.updated",
+                (
+                    "status:in_progress->resolved, resolution: Workplace Services was "
+                    "added to the digest and workspace access was confirmed."
+                ),
+            ),
+        ),
     ),
 )
 
@@ -56,18 +127,35 @@ def seed_demo_data(session: Session) -> None:
         select(func.count(Ticket.id)).where(Ticket.customer_id == customer.id)
     )
     if demo_ticket_count == 0:
-        agent = users_by_role["agent"]
-        for title, description, status, priority in DEMO_TICKETS:
-            session.add(
-                Ticket(
-                    title=title,
-                    description=description,
-                    status=status,
-                    priority=priority,
-                    customer_id=customer.id,
-                    assignee_id=agent.id if status != "open" else None,
-                )
+        for (
+            title,
+            description,
+            status,
+            priority,
+            service_area,
+            assignee_role,
+            activities,
+        ) in DEMO_TICKETS:
+            ticket = Ticket(
+                title=title,
+                description=description,
+                status=status,
+                priority=priority,
+                service_area=service_area,
+                customer_id=customer.id,
+                assignee_id=users_by_role[assignee_role].id if assignee_role else None,
             )
+            session.add(ticket)
+            session.flush()
+            for actor_role, action, detail in activities:
+                session.add(
+                    AuditEvent(
+                        ticket_id=ticket.id,
+                        actor_id=users_by_role[actor_role].id,
+                        action=action,
+                        detail=detail,
+                    )
+                )
     session.commit()
 
 

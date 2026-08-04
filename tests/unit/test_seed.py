@@ -2,7 +2,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from app.models import Base, Ticket, User
+from app.models import AuditEvent, Base, Ticket, User
 from app.services.seed import DEMO_PASSWORD, DEMO_TICKETS, reset_demo_data, seed_demo_data
 
 
@@ -36,6 +36,70 @@ def test_seed_demo_data_creates_recruiter_ready_tickets():
         assert [ticket.status for ticket in tickets] == ["open", "in_progress", "resolved"]
         assert {ticket.priority for ticket in tickets} == {"low", "medium", "high"}
         assert all(ticket.customer_id for ticket in tickets)
+
+
+def test_seed_demo_data_models_service_areas_and_audit_lifecycles():
+    with make_session() as session:
+        seed_demo_data(session)
+
+        tickets = session.scalars(select(Ticket).order_by(Ticket.id)).all()
+        events = session.scalars(select(AuditEvent).order_by(AuditEvent.id)).all()
+        events_by_ticket = {
+            ticket.id: [event for event in events if event.ticket_id == ticket.id]
+            for ticket in tickets
+        }
+
+        assert {ticket.service_area for ticket in tickets} >= {
+            "identity_access",
+            "network_remote_work",
+            "collaboration_tools",
+        }
+        assert sum(event.action == "ticket.created" for event in events) == len(tickets)
+        for ticket in tickets:
+            created_events = [
+                event
+                for event in events_by_ticket[ticket.id]
+                if event.action == "ticket.created"
+            ]
+            assert len(created_events) == 1
+            assert created_events[0].actor_id == ticket.customer_id
+            assert "business impact" in created_events[0].detail.lower()
+
+        payroll_access = next(
+            ticket for ticket in tickets if ticket.title == "Payroll portal access"
+        )
+        assert (payroll_access.service_area, payroll_access.priority, payroll_access.status) == (
+            "identity_access",
+            "high",
+            "open",
+        )
+        assert payroll_access.assignee_id is None
+
+        vpn_calls = next(
+            ticket for ticket in tickets if ticket.title == "VPN disconnects during calls"
+        )
+        assert (vpn_calls.service_area, vpn_calls.priority, vpn_calls.status) == (
+            "network_remote_work",
+            "medium",
+            "in_progress",
+        )
+        assert vpn_calls.assignee_id is not None
+
+        workspace_access = next(
+            ticket for ticket in tickets if ticket.title == "Update distribution list"
+        )
+        assert (
+            workspace_access.service_area,
+            workspace_access.priority,
+            workspace_access.status,
+        ) == ("collaboration_tools", "low", "resolved")
+        assert workspace_access.assignee_id is not None
+        assert any(
+            event.action == "ticket.updated"
+            and "status:in_progress->resolved" in event.detail
+            and "resolution:" in event.detail
+            for event in events_by_ticket[workspace_access.id]
+        )
 
 
 def test_reset_demo_data_preserves_unrelated_records():

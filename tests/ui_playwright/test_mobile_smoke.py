@@ -7,23 +7,30 @@ from tests.ui_playwright.pages.login_page import LoginPage
 pytestmark = pytest.mark.ui
 
 
-def test_mobile_queue_has_no_page_overflow(live_server_url, page):
+def test_mobile_request_workflow_has_no_page_overflow(live_server_url, page):
     page.set_viewport_size({"width": 390, "height": 844})
     login = LoginPage(page, live_server_url)
     login.open()
-    login.sign_in("agent@qafusion.demo")
+    login.sign_in("customer@qafusion.demo")
 
-    expect(page.locator(".mobile-bar")).to_be_visible()
-    expect(page.locator(".sidebar")).to_be_hidden()
-    DashboardPage(page).open_ticket("Payroll portal access")
+    dashboard = DashboardPage(page)
+    dashboard.expect_ready()
 
     widths = page.evaluate(
         "({ viewport: window.innerWidth, document: document.documentElement.scrollWidth })"
     )
-    grid = page.locator(".detail-grid").bounding_box()
-    details = page.locator(".detail-surface").bounding_box()
-
     assert widths["document"] <= widths["viewport"]
-    assert grid is not None and details is not None
-    assert abs(details["x"] - grid["x"]) <= 2
-    assert details["width"] >= grid["width"] - 4
+
+    dashboard.open_ticket("Payroll portal access")
+    widths = page.evaluate(
+        "({ viewport: window.innerWidth, document: document.documentElement.scrollWidth })"
+    )
+    assert widths["document"] <= widths["viewport"]
+
+    page.get_by_role("main").get_by_role("link", name="Service queue").click()
+    dashboard.open_new_request()
+    expect(page.get_by_role("heading", name="Submit a request", exact=True)).to_be_visible()
+    widths = page.evaluate(
+        "({ viewport: window.innerWidth, document: document.documentElement.scrollWidth })"
+    )
+    assert widths["document"] <= widths["viewport"]

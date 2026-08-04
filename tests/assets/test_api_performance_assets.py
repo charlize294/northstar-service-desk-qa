@@ -77,6 +77,19 @@ def test_postman_rest_collection_covers_chained_positive_and_negative_flows():
     ) >= 0
     assert "{{customerToken}}" in json.dumps(requests["Forbid customer admin access"])
 
+    valid_service_areas = {
+        "identity_access",
+        "network_remote_work",
+        "devices_peripherals",
+        "collaboration_tools",
+        "workplace_technology",
+    }
+    create_body = json.loads(requests["Create customer ticket"]["request"]["body"]["raw"])
+    assert create_body["service_area"] in valid_service_areas
+    assert "service_area=workplace_technology" in _raw_url(
+        requests["List and filter tickets"]
+    )
+
 
 def test_postman_environment_and_websocket_example_are_safe_and_separate():
     environment = json.loads(
@@ -178,6 +191,8 @@ def test_asset_readmes_document_execution_limits_thresholds_and_cleanup():
         phrase in postman_readme
         for phrase in ("newman", "websocket", "response-time", "reset", "html")
     )
+    assert "service area" in postman_readme
+    assert "`workplace_technology`" in postman_readme
 
     performance_readme = (PERFORMANCE / "README.md").read_text(encoding="utf-8").lower()
     assert all(
@@ -191,3 +206,21 @@ def test_asset_readmes_document_execution_limits_thresholds_and_cleanup():
             "error rate",
         )
     )
+
+
+def test_postman_websocket_steps_initialize_ticket_before_update():
+    readme = (POSTMAN / "README.md").read_text(encoding="utf-8").lower()
+    websocket_steps = readme.split("## websocket subscription", maxsplit=1)[1]
+
+    assert "run the rest collection in order through **agent authentication**" in (
+        websocket_steps
+    )
+    assert "**customer authentication** and **create customer ticket**" in (
+        websocket_steps
+    )
+    assert websocket_steps.index("create customer ticket") < websocket_steps.index(
+        "update ticket status"
+    )
+    assert "status matches the value sent" in websocket_steps
+    assert "default fresh path is `in_progress`" in websocket_steps
+    assert "`status` set to `resolved`" not in websocket_steps

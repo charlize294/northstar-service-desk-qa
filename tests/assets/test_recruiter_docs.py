@@ -13,6 +13,7 @@ def test_recruiter_readme_leads_with_scope_evidence_and_safe_demo_guidance():
     readme = _read("README.md")
     first_screen = readme[:3000].lower()
 
+    assert "northstar internal services is a fictional product" in first_screen
     assert "intentionally small" in first_screen
     assert "not a production help desk" in first_screen
     assert "qa automation portfolio" in first_screen
@@ -25,8 +26,32 @@ def test_recruiter_readme_leads_with_scope_evidence_and_safe_demo_guidance():
     assert "https://<render-service>.onrender.com/api/health" in readme
     assert not re.search(r"https://(?!<render-service>)[^/\s]+\.onrender\.com", readme)
     assert "fictional" in readme.lower()
+    assert (
+        "qafusion remains as a legacy technical namespace across configuration "
+        "and automation assets"
+    ) in readme.lower()
+    assert "`qafusion` remains only" not in readme.lower()
     assert "charlizepaw" in readme
     assert "https://www.linkedin.com/in/charlizepaw/" in readme
+
+
+def test_recruiter_docs_map_northstar_product_behavior_to_executable_evidence():
+    architecture = _read("docs/architecture.md").lower()
+    assert "persisted `ticket.service_area`" in architecture
+    assert "`auditevent` rows" in architecture
+    assert "activity timeline" in architecture
+
+    coverage = _read("docs/coverage-matrix.md").lower()
+    for phrase in (
+        "service-area create, filter, and update",
+        "deterministic demo targets (4/8/16 hours)",
+        "auditevent-sourced activity timeline",
+        "desktop and mobile playwright",
+        "tests/unit/test_ticket_presentation.py",
+        "tests/database/test_ticket_audit.py",
+        "tests/ui_playwright/test_mobile_smoke.py",
+    ):
+        assert phrase in coverage
 
 
 def test_recruiter_docs_cover_required_portfolio_stories():

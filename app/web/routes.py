@@ -1,21 +1,25 @@
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from pydantic import BeforeValidator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.templating import Jinja2Templates
 
 from app.models import User
 from app.security import AuthenticationError, create_access_token, read_access_token
+from app.service_areas import SERVICE_AREA_DEFAULT, SERVICE_AREA_LABELS, ServiceArea
 from app.services.auth import authenticate, create_user, require_role
 from app.services.events import TicketEvent
+from app.services.ticket_presentation import activity_text, demo_target, iso_datetime
 from app.services.tickets import (
     assign_ticket,
     create_ticket,
     get_ticket,
+    list_ticket_activity,
     list_tickets,
     update_ticket,
 )
@@ -29,6 +33,26 @@ def short_datetime(value: datetime) -> str:
 
 
 templates.env.filters["short_datetime"] = short_datetime
+templates.env.filters["iso_datetime"] = iso_datetime
+templates.env.globals["service_area_labels"] = SERVICE_AREA_LABELS
+
+
+def empty_to_none(value: object) -> object:
+    return None if value == "" else value
+
+
+type OptionalStatusFilter = Annotated[
+    Literal["open", "in_progress", "resolved"] | None,
+    BeforeValidator(empty_to_none),
+]
+type OptionalPriorityFilter = Annotated[
+    Literal["low", "medium", "high"] | None,
+    BeforeValidator(empty_to_none),
+]
+type OptionalServiceAreaFilter = Annotated[
+    ServiceArea | None,
+    BeforeValidator(empty_to_none),
+]
 
 
 def current_user(request: Request, session: Session) -> User | None:
@@ -89,7 +113,13 @@ def login(
             return templates.TemplateResponse(
                 request,
                 "login.html",
-                template_context(request, None, error=str(exc), page_title="Sign in"),
+                template_context(
+                    request,
+                    None,
+                    error=str(exc),
+                    email=email,
+                    page_title="Sign in",
+                ),
                 status_code=401,
             )
         token = create_access_token(
@@ -119,8 +149,9 @@ def logout():
 @router.get("/dashboard", response_class=HTMLResponse)
 def dashboard(
     request: Request,
-    status: Literal["open", "in_progress", "resolved"] | None = None,
-    priority: Literal["low", "medium", "high"] | None = None,
+    status: OptionalStatusFilter = None,
+    priority: OptionalPriorityFilter = None,
+    service_area: OptionalServiceAreaFilter = None,
     search: str | None = None,
 ):
     with request.app.state.session_factory() as session:
@@ -133,6 +164,7 @@ def dashboard(
             user,
             status=status,
             priority=priority,
+            service_area=service_area,
             search=search,
         )
         counts = {
@@ -145,12 +177,13 @@ def dashboard(
             template_context(
                 request,
                 user,
-                page_title="Ticket queue",
+                page_title="Service queue",
                 tickets=filtered_tickets,
                 counts=counts,
                 filters={
                     "status": status or "",
                     "priority": priority or "",
+                    "service_area": service_area or "",
                     "search": search or "",
                 },
             ),
@@ -158,7 +191,10 @@ def dashboard(
 
 
 @router.get("/tickets/new", response_class=HTMLResponse)
-def new_ticket_page(request: Request):
+def new_ticket_page(
+    request: Request,
+    service_area: ServiceArea = SERVICE_AREA_DEFAULT,
+):
     with request.app.state.session_factory() as session:
         user = current_user(request, session)
         if user is None:
@@ -166,7 +202,13 @@ def new_ticket_page(request: Request):
         return templates.TemplateResponse(
             request,
             "ticket_form.html",
-            template_context(request, user, page_title="Create a support ticket"),
+            template_context(
+                request,
+                user,
+                page_title="Submit a request",
+                service_areas=SERVICE_AREA_LABELS.items(),
+                selected_service_area=service_area,
+            ),
         )
 
 
@@ -176,6 +218,7 @@ def new_ticket(
     title: str = Form(min_length=3, max_length=160),
     description: str = Form(min_length=10, max_length=4000),
     priority: Literal["low", "medium", "high"] = Form(),
+    service_area: ServiceArea = Form(default=SERVICE_AREA_DEFAULT),
 ):
     with request.app.state.session_factory() as session:
         user = current_user(request, session)
@@ -187,6 +230,7 @@ def new_ticket(
             title=title,
             description=description,
             priority=priority,
+            service_area=service_area,
         )
     return RedirectResponse(f"/tickets/{ticket.id}", status_code=303)
 
@@ -198,6 +242,7 @@ def ticket_detail(request: Request, ticket_id: int):
         if user is None:
             return login_redirect()
         ticket = get_ticket(session, user, ticket_id)
+        activity = list_ticket_activity(session, ticket.id)
         agents = list(
             session.scalars(select(User).where(User.role == "agent").order_by(User.name)).all()
         )
@@ -210,6 +255,11 @@ def ticket_detail(request: Request, ticket_id: int):
                 page_title=ticket.title,
                 ticket=ticket,
                 agents=agents,
+                demo_target=demo_target(ticket),
+                timeline_entries=[
+                    {"created_at": event.created_at, "text": activity_text(event)}
+                    for event in activity
+                ],
             ),
         )
 

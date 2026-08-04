@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.service_areas import SERVICE_AREA_DEFAULT, ServiceArea
+
 
 class UserPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -28,11 +30,13 @@ class TicketCreate(BaseModel):
     title: str = Field(min_length=3, max_length=160)
     description: str = Field(min_length=10, max_length=4000)
     priority: Literal["low", "medium", "high"] = "medium"
+    service_area: ServiceArea = SERVICE_AREA_DEFAULT
 
 
 class TicketUpdate(BaseModel):
     status: Literal["open", "in_progress", "resolved"] | None = None
     priority: Literal["low", "medium", "high"] | None = None
+    service_area: ServiceArea | None = None
 
 
 class TicketAssign(BaseModel):
@@ -47,6 +51,7 @@ class TicketRead(BaseModel):
     description: str
     status: Literal["open", "in_progress", "resolved"]
     priority: Literal["low", "medium", "high"]
+    service_area: ServiceArea
     customer: UserPublic
     assignee: UserPublic | None = None
     created_at: datetime

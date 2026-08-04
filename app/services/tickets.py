@@ -2,6 +2,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import AuditEvent, Ticket, User
+from app.service_areas import SERVICE_AREA_DEFAULT, ServiceArea
 from app.services.auth import require_role
 
 
@@ -26,6 +27,7 @@ def list_tickets(
     *,
     status: str | None = None,
     priority: str | None = None,
+    service_area: ServiceArea | None = None,
     search: str | None = None,
 ) -> list[Ticket]:
     statement = _ticket_query().order_by(Ticket.updated_at.desc(), Ticket.id.desc())
@@ -35,6 +37,8 @@ def list_tickets(
         statement = statement.where(Ticket.status == status)
     if priority:
         statement = statement.where(Ticket.priority == priority)
+    if service_area:
+        statement = statement.where(Ticket.service_area == service_area)
     if search:
         term = f"%{search.strip()}%"
         statement = statement.where(
@@ -52,6 +56,16 @@ def get_ticket(session: Session, user: User, ticket_id: int) -> Ticket:
     return ticket
 
 
+def list_ticket_activity(session: Session, ticket_id: int) -> list[AuditEvent]:
+    statement = (
+        select(AuditEvent)
+        .options(selectinload(AuditEvent.actor))
+        .where(AuditEvent.ticket_id == ticket_id)
+        .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
+    )
+    return list(session.scalars(statement).all())
+
+
 def create_ticket(
     session: Session,
     user: User,
@@ -59,12 +73,14 @@ def create_ticket(
     title: str,
     description: str,
     priority: str,
+    service_area: str = SERVICE_AREA_DEFAULT,
 ) -> Ticket:
     require_role(user, "customer", "admin")
     ticket = Ticket(
         title=title.strip(),
         description=description.strip(),
         priority=priority,
+        service_area=service_area,
         status="open",
         customer_id=user.id,
     )
@@ -89,6 +105,7 @@ def update_ticket(
     *,
     status: str | None,
     priority: str | None,
+    service_area: str | None = None,
 ) -> Ticket:
     require_role(user, "agent", "admin")
     ticket = get_ticket(session, user, ticket_id)
@@ -99,6 +116,9 @@ def update_ticket(
     if priority is not None and priority != ticket.priority:
         changes.append(f"priority:{ticket.priority}->{priority}")
         ticket.priority = priority
+    if service_area is not None and service_area != ticket.service_area:
+        changes.append(f"service_area:{ticket.service_area}->{service_area}")
+        ticket.service_area = service_area
     if changes:
         session.add(
             AuditEvent(

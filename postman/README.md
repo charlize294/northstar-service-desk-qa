@@ -1,6 +1,6 @@
-# QAFusion Postman and Newman suite
+# Northstar Internal Services Postman and Newman suite
 
-This suite exercises the local demo API as a single stateful flow. It uses only the fictional `@qafusion.demo` users and the documented demo password. No production secret belongs in either JSON file.
+This suite exercises the fictional Northstar Internal Services API locally as a single stateful flow. It uses only the fictional `@qafusion.demo` users and the documented demo password. `QAFusion` is retained in asset file names, the environment label, and the configured health-service identifier so the executable paths and assertions match the application; it is not an employer or customer name. No production secret belongs in either JSON file.
 
 ## Start the API
 
@@ -20,11 +20,13 @@ Import `QAFusion.postman_collection.json` and `local.postman_environment.json`, 
 1. service health;
 2. customer authentication and ticket creation;
 3. agent authentication, admin-authorized assignment to that agent, and the agent's status update;
-4. combined status/priority/search filtering;
+4. combined status/priority/service-area/search filtering;
 5. invalid-password authentication; and
 6. forbidden customer access to the admin user endpoint.
 
-The scripts chain `customerToken`, `agentToken`, `adminToken`, `agentId`, and `ticketId`. QAFusion permits only an administrator to assign a ticket, while the agent is authorized to update its status, so the suite exercises both boundaries. Ticket titles receive a per-run search marker, which prevents assertions from selecting an older ticket. Every response checks the expected status, relevant body/schema fields, and a response-time threshold.
+The create request sends the valid service area `workplace_technology`; the final list request applies the same service area and verifies every returned record matches it. The scripts chain `customerToken`, `agentToken`, `adminToken`, `agentId`, and `ticketId`. The Northstar API permits only an administrator to assign a request, while the agent is authorized to update its status, so the suite exercises both boundaries. Ticket titles receive a per-run search marker, which prevents assertions from selecting an older request. Every response checks the expected status, relevant body/schema fields, and a response-time threshold.
+
+The JSON contract continues to call the low/medium/high field `priority`; the Northstar UI labels those same values **Business impact**. This is a naming translation, not a second field. The UI's separate 4/8/16-hour Demo target is deterministic portfolio data and not an SLA; the REST collection does not present it as a service promise.
 
 Run without a global Newman installation:
 
@@ -48,11 +50,11 @@ Newman 6 does not execute WebSocket requests. The REST runner therefore contains
 
 To observe the real subscription in Postman desktop:
 
-1. Run **Agent authentication** in the REST collection with the local environment selected; this writes `agentToken` into that environment.
+1. With the local environment selected, run the REST collection in order through **Agent authentication**. This includes **Customer authentication** and **Create customer ticket**, so a freshly imported environment receives both `ticketId` and `agentToken` before the update.
 2. Choose **New > WebSocket** and enter `ws://127.0.0.1:8000/ws/tickets?token={{agentToken}}`. The separate collection stores the same URL template for copying/versioning; v2.1 imports may display it as an HTTP request because the portable collection schema has no WebSocket request type.
 3. Connect. No initial message is expected.
-4. Run **Update ticket status** in the REST collection (change the body to `resolved` if the normal ordered run already set `in_progress`).
-5. Confirm a message shaped like `{"event":"ticket.updated","ticket_id":4,"status":"resolved","updated_by":"agent@qafusion.demo","occurred_at":"..."}` arrives.
+4. Run **Update ticket status** in the REST collection. On the fresh path above, leave its default `in_progress` body unchanged; when deliberately testing another valid update, note the value sent.
+5. Confirm the message has `event` set to `ticket.updated`, `ticket_id` equal to the captured collection value, `updated_by` set to `agent@qafusion.demo`, and an `occurred_at` timestamp. Its status matches the value sent; the default fresh path is `in_progress`.
 6. Disconnect. An invalid token should be closed by the server with code `4401`.
 
 This is a manual WebSocket check, not Newman execution.
@@ -65,4 +67,4 @@ Each complete REST run creates one customer-owned ticket; the forbidden-admin re
 .\.venv\Scripts\python.exe -m scripts.reset_demo --yes
 ```
 
-The `--yes` flag is explicit because the reset deletes and recreates the QAFusion demo records. Do not point this suite at a shared or production database. Tokens written into the selected Postman environment are short-lived local demo tokens; clear the environment's current values before exporting it.
+The `--yes` flag is explicit because the reset deletes and recreates the known fictional demo records. Do not point this suite at a shared or production database. Tokens written into the selected Postman environment are short-lived local demo tokens; clear the environment's current values before exporting it.

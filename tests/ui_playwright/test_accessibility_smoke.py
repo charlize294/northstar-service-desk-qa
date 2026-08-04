@@ -17,4 +17,4 @@ def test_login_and_dashboard_expose_accessible_landmarks(live_server_url, page):
 
     expect(page.get_by_role("navigation", name="Primary navigation")).to_be_visible()
     expect(page.get_by_role("main")).to_be_visible()
-    expect(page.get_by_role("heading", name="Ticket queue", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Service queue", exact=True)).to_be_visible()

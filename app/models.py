@@ -3,6 +3,8 @@ from datetime import UTC, datetime
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from app.service_areas import SERVICE_AREA_CHECK_CONSTRAINT, SERVICE_AREA_DEFAULT
+
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
@@ -36,6 +38,7 @@ class Ticket(Base):
     __table_args__ = (
         CheckConstraint("status IN ('open','in_progress','resolved')"),
         CheckConstraint("priority IN ('low','medium','high')"),
+        CheckConstraint(SERVICE_AREA_CHECK_CONSTRAINT),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -43,6 +46,12 @@ class Ticket(Base):
     description: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="open", index=True)
     priority: Mapped[str] = mapped_column(String(20), default="medium", index=True)
+    service_area: Mapped[str] = mapped_column(
+        String(48),
+        default=SERVICE_AREA_DEFAULT,
+        server_default=SERVICE_AREA_DEFAULT,
+        index=True,
+    )
     customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     assignee_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id"), nullable=True, index=True

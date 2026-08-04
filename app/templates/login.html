@@ -2,9 +2,9 @@
 {% block guest_content %}
   <section class="login-shell" aria-labelledby="login-title">
     <div class="login-story">
-      <a class="brand brand--light" href="/login" aria-label="QAFusion sign in">
-        <span class="brand__mark" aria-hidden="true">Q</span>
-        <span>QAFusion</span>
+      <a class="brand brand--light" href="/login" aria-label="Northstar Internal Services sign in">
+        <span class="brand__mark" aria-hidden="true">N</span>
+        <span class="brand__wordmark"><span>Northstar</span><small>Internal Services</small></span>
       </a>
       <div>
         <h2>Quality engineering, end to end.</h2>
@@ -24,7 +24,7 @@
         <form class="form-stack" action="/login" method="post">
           <div class="field">
             <label for="email">Email address</label>
-            <input id="email" name="email" type="email" autocomplete="username" required autofocus>
+            <input id="email" name="email" type="email" value="{{ email|default('') }}" autocomplete="username" required autofocus>
           </div>
           <div class="field">
             <label for="password">Password</label>

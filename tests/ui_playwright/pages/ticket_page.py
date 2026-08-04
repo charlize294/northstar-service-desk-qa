@@ -7,6 +7,6 @@ class TicketPage:
 
     def update(self, status: str, priority: str) -> None:
         self.page.get_by_label("Status").select_option(status)
-        self.page.get_by_label("Priority").select_option(priority)
-        self.page.get_by_role("button", name="Update ticket", exact=True).click()
-        expect(self.page.get_by_text("Ticket updated successfully.", exact=True)).to_be_visible()
+        self.page.get_by_label("Business impact").select_option(priority)
+        self.page.get_by_role("button", name="Update request", exact=True).click()
+        expect(self.page.get_by_text("Request updated successfully.", exact=True)).to_be_visible()

@@ -2,13 +2,13 @@
 {% block content %}
   <header class="page-header">
     <div>
-      <h1>Ticket queue</h1>
-      <p>Track customer requests from intake through resolution.</p>
+      <h1>Service queue</h1>
+      <p>Review internal service requests and route the next step.</p>
     </div>
-    {% if user.role in ['customer', 'admin'] %}<a class="button button--primary" href="/tickets/new">New ticket</a>{% endif %}
+    {% if user.role in ['customer', 'admin'] %}<a class="button button--primary" href="/tickets/new">New request</a>{% endif %}
   </header>
 
-  <section class="summary-strip" aria-label="Ticket summary">
+  <section class="summary-strip" aria-label="Request status summary">
     <div><span>Open</span><strong>{{ counts.open }}</strong></div>
     <div><span>In progress</span><strong>{{ counts.in_progress }}</strong></div>
     <div><span>Resolved</span><strong>{{ counts.resolved }}</strong></div>
@@ -16,10 +16,10 @@
 
   <section class="queue-surface" aria-labelledby="queue-title">
     <div class="queue-toolbar">
-      <div><h2 id="queue-title">Current requests</h2><p>{{ tickets|length }} ticket{% if tickets|length != 1 %}s{% endif %} shown</p></div>
+      <div><h2 id="queue-title">Current requests</h2><p>{{ tickets|length }} request{% if tickets|length != 1 %}s{% endif %} shown</p></div>
       <form class="filter-form" action="/dashboard" method="get">
         <div class="field field--search">
-          <label for="search">Search tickets</label>
+          <label for="search">Search requests</label>
           <input id="search" name="search" type="search" value="{{ filters.search }}" placeholder="Title or description">
         </div>
         <div class="field">
@@ -32,10 +32,17 @@
           </select>
         </div>
         <div class="field">
-          <label for="priority">Priority</label>
+          <label for="priority">Business impact</label>
           <select id="priority" name="priority">
-            <option value="">All priorities</option>
+            <option value="">All impact levels</option>
             {% for value in ['low','medium','high'] %}<option value="{{ value }}"{% if filters.priority == value %} selected{% endif %}>{{ value|title }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="service_area">Service area</label>
+          <select id="service_area" name="service_area">
+            <option value="">All service areas</option>
+            {% for value, label in service_area_labels.items() %}<option value="{{ value }}"{% if filters.service_area == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </div>
         <button class="button button--secondary" type="submit">Apply filters</button>
@@ -44,19 +51,20 @@
     </div>
     <div class="table-scroll">
       <table>
-        <thead><tr><th>Ticket</th><th>Customer</th><th>Priority</th><th>Status</th><th>Assignee</th><th>Updated</th></tr></thead>
+        <thead><tr><th>Request</th><th>Requester</th><th>Service area</th><th>Business impact</th><th>Status</th><th>Owner</th><th>Updated</th></tr></thead>
         <tbody>
           {% for ticket in tickets %}
             <tr data-ticket-id="{{ ticket.id }}">
               <td><a class="ticket-link" href="/tickets/{{ ticket.id }}"><strong>{{ ticket.title }}</strong><span>#{{ "%04d"|format(ticket.id) }}</span></a></td>
               <td>{{ ticket.customer.name }}</td>
+              <td>{{ service_area_labels[ticket.service_area] }}</td>
               <td><span class="chip chip--priority-{{ ticket.priority }}">{{ ticket.priority|title }}</span></td>
               <td><span class="chip chip--status-{{ ticket.status }}" data-ticket-status>{{ ticket.status|replace('_',' ')|title }}</span></td>
               <td>{{ ticket.assignee.name if ticket.assignee else 'Unassigned' }}</td>
               <td><time datetime="{{ ticket.updated_at.isoformat() }}">{{ ticket.updated_at|short_datetime }}</time></td>
             </tr>
           {% else %}
-            <tr><td class="empty-state" colspan="6"><strong>No tickets match these filters.</strong><span>Clear the filters or create a new request.</span></td></tr>
+            <tr><td class="empty-state" colspan="7"><strong>No active requests match these filters</strong><span>Create a request or clear the current filters.</span></td></tr>
           {% endfor %}
         </tbody>
       </table>

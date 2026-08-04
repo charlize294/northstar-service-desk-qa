@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "49e38153-5528-48a3-8c80-cf1a9cfe08a8",
-    "name": "QAFusion REST portfolio",
-    "description": "Portable REST workflow for the QAFusion Service Desk demo. Run the requests in collection order. The WebSocket example is intentionally kept in QAFusion.websocket.postman_collection.json because Newman does not execute WebSocket requests.",
+    "name": "Northstar Internal Services REST portfolio",
+    "description": "Portable REST workflow for the fictional Northstar Internal Services product. QAFusion remains the executable-asset prefix and configured health identifier. Run the requests in collection order. The WebSocket example is intentionally kept in QAFusion.websocket.postman_collection.json because Newman does not execute WebSocket requests.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -30,7 +30,7 @@
               "const body = pm.response.json();",
               "const jsonSchema = {type: \"object\", required: [\"status\", \"service\", \"environment\"], additionalProperties: false, properties: {status: {const: \"ok\"}, service: {type: \"string\", minLength: 1}, environment: {type: \"string\", minLength: 1}}};",
               "pm.test(\"Health response has the documented shape\", () => pm.response.to.have.jsonSchema(jsonSchema));",
-              "pm.test(\"Health identifies QAFusion\", () => pm.expect(body.service).to.eql(\"QAFusion Service Desk\"));"
+              "pm.test(\"Health exposes the configured service identifier\", () => pm.expect(body.service).to.eql(\"QAFusion Service Desk\"));"
             ]
           }
         }
@@ -95,9 +95,9 @@
               "pm.test(\"Ticket creation returns 201\", () => pm.response.to.have.status(201));",
               "pm.test(\"Ticket creation stays within the local response-time threshold\", () => pm.expect(pm.response.responseTime).to.be.below(Number(pm.environment.get(\"responseTimeThresholdMs\") || 2000)));",
               "const body = pm.response.json();",
-              "const jsonSchema = {type: \"object\", required: [\"id\", \"title\", \"description\", \"status\", \"priority\", \"customer\", \"assignee\", \"created_at\", \"updated_at\"], properties: {id: {type: \"integer\", minimum: 1}, title: {type: \"string\"}, description: {type: \"string\"}, status: {enum: [\"open\", \"in_progress\", \"resolved\"]}, priority: {enum: [\"low\", \"medium\", \"high\"]}, customer: {type: \"object\", required: [\"id\", \"email\", \"role\"]}, assignee: {type: [\"object\", \"null\"]}, created_at: {type: \"string\"}, updated_at: {type: \"string\"}}};",
+              "const jsonSchema = {type: \"object\", required: [\"id\", \"title\", \"description\", \"status\", \"priority\", \"service_area\", \"customer\", \"assignee\", \"created_at\", \"updated_at\"], properties: {id: {type: \"integer\", minimum: 1}, title: {type: \"string\"}, description: {type: \"string\"}, status: {enum: [\"open\", \"in_progress\", \"resolved\"]}, priority: {enum: [\"low\", \"medium\", \"high\"]}, service_area: {enum: [\"identity_access\", \"network_remote_work\", \"devices_peripherals\", \"collaboration_tools\", \"workplace_technology\"]}, customer: {type: \"object\", required: [\"id\", \"email\", \"role\"]}, assignee: {type: [\"object\", \"null\"]}, created_at: {type: \"string\"}, updated_at: {type: \"string\"}}};",
               "pm.test(\"Created ticket has the documented shape\", () => pm.response.to.have.jsonSchema(jsonSchema));",
-              "pm.test(\"Ticket starts open, high-priority, and customer-owned\", () => { pm.expect(body.title).to.include(pm.collectionVariables.get(\"ticketSearchMarker\")); pm.expect(body.status).to.eql(\"open\"); pm.expect(body.priority).to.eql(\"high\"); pm.expect(body.customer.email).to.eql(pm.environment.get(\"customerEmail\")); pm.expect(body.assignee).to.eql(null); });",
+              "pm.test(\"Ticket starts open, high-priority, in workplace technology, and customer-owned\", () => { pm.expect(body.title).to.include(pm.collectionVariables.get(\"ticketSearchMarker\")); pm.expect(body.status).to.eql(\"open\"); pm.expect(body.priority).to.eql(\"high\"); pm.expect(body.service_area).to.eql(\"workplace_technology\"); pm.expect(body.customer.email).to.eql(pm.environment.get(\"customerEmail\")); pm.expect(body.assignee).to.eql(null); });",
               "pm.environment.set(\"ticketId\", String(body.id));"
             ]
           }
@@ -114,7 +114,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"title\": \"Postman portfolio {{ticketSearchMarker}}\",\n  \"description\": \"Created by the portable Postman end-to-end workflow.\",\n  \"priority\": \"high\"\n}",
+          "raw": "{\n  \"title\": \"Postman portfolio {{ticketSearchMarker}}\",\n  \"description\": \"Created by the portable Postman end-to-end workflow.\",\n  \"priority\": \"high\",\n  \"service_area\": \"workplace_technology\"\n}",
           "options": {"raw": {"language": "json"}}
         },
         "url": {
@@ -295,16 +295,17 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{baseUrl}}/api/tickets?status=in_progress&priority=high&search={{ticketSearchMarker}}",
+          "raw": "{{baseUrl}}/api/tickets?status=in_progress&priority=high&service_area=workplace_technology&search={{ticketSearchMarker}}",
           "host": ["{{baseUrl}}"],
           "path": ["api", "tickets"],
           "query": [
             {"key": "status", "value": "in_progress"},
             {"key": "priority", "value": "high"},
+            {"key": "service_area", "value": "workplace_technology"},
             {"key": "search", "value": "{{ticketSearchMarker}}"}
           ]
         },
-        "description": "Combines status, priority, and search filters and verifies the chained ticket appears."
+        "description": "Combines status, priority, service-area, and search filters and verifies the chained ticket appears."
       },
       "response": [],
       "event": [
@@ -316,10 +317,10 @@
               "pm.test(\"Filtered ticket list returns 200\", () => pm.response.to.have.status(200));",
               "pm.test(\"Filtered ticket list stays within the local response-time threshold\", () => pm.expect(pm.response.responseTime).to.be.below(Number(pm.environment.get(\"responseTimeThresholdMs\") || 2000)));",
               "const body = pm.response.json();",
-              "const ticketSchema = {type: \"object\", required: [\"id\", \"title\", \"description\", \"status\", \"priority\", \"customer\", \"assignee\", \"created_at\", \"updated_at\"], properties: {id: {type: \"integer\"}, title: {type: \"string\"}, description: {type: \"string\"}, status: {type: \"string\"}, priority: {type: \"string\"}, customer: {type: \"object\"}, assignee: {type: [\"object\", \"null\"]}, created_at: {type: \"string\"}, updated_at: {type: \"string\"}}};",
+              "const ticketSchema = {type: \"object\", required: [\"id\", \"title\", \"description\", \"status\", \"priority\", \"service_area\", \"customer\", \"assignee\", \"created_at\", \"updated_at\"], properties: {id: {type: \"integer\"}, title: {type: \"string\"}, description: {type: \"string\"}, status: {type: \"string\"}, priority: {type: \"string\"}, service_area: {enum: [\"identity_access\", \"network_remote_work\", \"devices_peripherals\", \"collaboration_tools\", \"workplace_technology\"]}, customer: {type: \"object\"}, assignee: {type: [\"object\", \"null\"]}, created_at: {type: \"string\"}, updated_at: {type: \"string\"}}};",
               "const jsonSchema = {type: \"array\", minItems: 1, items: ticketSchema};",
               "pm.test(\"Filtered response is a ticket array\", () => pm.response.to.have.jsonSchema(jsonSchema));",
-              "pm.test(\"Filters return the chained ticket and exclude mismatches\", () => { const selected = body.find(ticket => String(ticket.id) === pm.environment.get(\"ticketId\")); pm.expect(selected, \"created ticket\").to.be.an(\"object\"); pm.expect(selected.title).to.include(pm.collectionVariables.get(\"ticketSearchMarker\")); pm.expect(body.every(ticket => ticket.status === \"in_progress\" && ticket.priority === \"high\")).to.eql(true); });"
+              "pm.test(\"Filters return the chained ticket and exclude mismatches\", () => { const selected = body.find(ticket => String(ticket.id) === pm.environment.get(\"ticketId\")); pm.expect(selected, \"created ticket\").to.be.an(\"object\"); pm.expect(selected.title).to.include(pm.collectionVariables.get(\"ticketSearchMarker\")); pm.expect(body.every(ticket => ticket.status === \"in_progress\" && ticket.priority === \"high\" && ticket.service_area === \"workplace_technology\")).to.eql(true); });"
             ]
           }
         }

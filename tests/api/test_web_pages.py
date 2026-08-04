@@ -37,7 +37,7 @@ def test_agent_sign_in_redirects_to_role_aware_ticket_queue(client):
 
     dashboard = client.get("/dashboard")
     assert dashboard.status_code == 200
-    assert "Ticket queue" in dashboard.text
+    assert "Service queue" in dashboard.text
     assert "Payroll portal access" in dashboard.text
     assert "User management" not in dashboard.text
     assert "API docs" in dashboard.text
@@ -61,6 +61,10 @@ def test_invalid_login_renders_generic_error_without_session_cookie(client):
 
     assert response.status_code == 401
     assert "Invalid email or password" in response.text
+    page = BeautifulSoup(response.text, "html.parser")
+    assert page.find("input", attrs={"name": "email"})["value"] == (
+        "agent@qafusion.demo"
+    )
     assert not response.cookies.get("qafusion_session")
 
 
@@ -82,7 +86,50 @@ def test_customer_creates_ticket_through_web_form(client):
     detail = client.get(response.headers["location"])
     assert detail.status_code == 200
     assert "Laptop camera unavailable" in detail.text
+    assert "Identity and Access" in detail.text
     assert "Open" in detail.text
+
+
+def test_customer_request_form_defaults_and_forwards_service_area(client):
+    sign_in(client, "customer@qafusion.demo")
+
+    form = client.get("/tickets/new")
+
+    assert form.status_code == 200
+    page = BeautifulSoup(form.text, "html.parser")
+    selected_area = page.select_one("select[name='service_area'] option[selected]")
+    assert selected_area is not None
+    assert selected_area["value"] == "identity_access"
+
+    response = client.post(
+        "/tickets/new",
+        data={
+            "title": "Reception display needs attention",
+            "description": "The shared reception display is unavailable during visitor check-in.",
+            "priority": "high",
+            "service_area": "workplace_technology",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    detail = client.get(response.headers["location"])
+    assert detail.status_code == 200
+    assert "Workplace Technology" in detail.text
+
+
+def test_agent_dashboard_preserves_a_valid_service_area_filter(client):
+    sign_in(client, "agent@qafusion.demo")
+
+    dashboard = client.get("/dashboard?service_area=network_remote_work")
+
+    assert dashboard.status_code == 200
+    page = BeautifulSoup(dashboard.text, "html.parser")
+    selected_area = page.select_one("select[name='service_area'] option[selected]")
+    assert selected_area is not None
+    assert selected_area["value"] == "network_remote_work"
+    assert "VPN disconnects during calls" in dashboard.text
+    assert "Payroll portal access" not in dashboard.text
 
 
 def test_agent_updates_ticket_through_web_form(client, seeded_ticket):
@@ -97,8 +144,34 @@ def test_agent_updates_ticket_through_web_form(client, seeded_ticket):
     assert response.status_code == 303
     detail = client.get(response.headers["location"])
     assert detail.status_code == 200
+    assert "Request updated successfully." in detail.text
     assert "In progress" in detail.text
     assert "High" in detail.text
+
+
+def test_ticket_detail_renders_actual_ticket_context_and_activity(client):
+    sign_in(client, "customer@qafusion.demo")
+
+    detail = client.get("/tickets/1")
+
+    assert detail.status_code == 200
+    page = BeautifulSoup(detail.text, "html.parser")
+    labels = {label.get_text(" ", strip=True) for label in page.select(".detail-list dt")}
+    assert {
+        "Requester",
+        "Owner",
+        "Service area",
+        "Business impact",
+        "Demo target",
+    } <= labels
+    assert "Identity and Access" in detail.text
+    assert "High" in detail.text
+    assert "Demo target" in detail.text
+    assert page.find("h2", string="Activity")
+    assert "Customer Demo submitted the request." in detail.text
+    timestamps = page.select("time[datetime]")
+    assert timestamps
+    assert all(timestamp["datetime"].endswith("+00:00") for timestamp in timestamps)
 
 
 def test_admin_creates_demo_user_through_web_form(client):
@@ -126,3 +199,11 @@ def test_anonymous_dashboard_request_redirects_to_login(client):
 
     assert response.status_code == 303
     assert response.headers["location"] == "/login"
+
+
+def test_realtime_live_region_uses_request_terminology(client):
+    response = client.get("/static/app.js")
+
+    assert response.status_code == 200
+    assert "liveRegion.textContent = `Request ${event.ticket_id}" in response.text
+    assert "liveRegion.textContent = `Ticket ${event.ticket_id}" not in response.text

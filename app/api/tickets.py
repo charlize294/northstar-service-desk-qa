@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.dependencies import get_cache, get_current_user, get_session
 from app.models import User
 from app.schemas import TicketAssign, TicketCreate, TicketRead, TicketUpdate
+from app.service_areas import ServiceArea
 from app.services.cache import Cache
 from app.services.events import TicketEvent
 from app.services.tickets import (
@@ -27,6 +28,7 @@ async def ticket_queue(
         default=None, alias="status"
     ),
     priority: Literal["low", "medium", "high"] | None = None,
+    service_area: ServiceArea | None = None,
     search: str | None = Query(default=None, max_length=120),
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
@@ -38,6 +40,7 @@ async def ticket_queue(
             "role": user.role,
             "status": status_filter,
             "priority": priority,
+            "service_area": service_area,
             "search": search,
         },
         sort_keys=True,
@@ -52,6 +55,7 @@ async def ticket_queue(
         user,
         status=status_filter,
         priority=priority,
+        service_area=service_area,
         search=search,
     )
     payload = [TicketRead.model_validate(ticket).model_dump(mode="json") for ticket in tickets]

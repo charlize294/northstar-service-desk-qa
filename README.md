@@ -1,17 +1,17 @@
-# QAFusion Service Desk
+# Northstar Internal Services — QA Automation Portfolio
 
-**An intentionally small Service Desk test target, paired with a complete QA automation portfolio—not a production help desk.** It demonstrates role-aware ticket handling, API and WebSocket checks, browser and accessibility coverage, performance baselines, and CI artifacts a reviewer can inspect.
+**Northstar Internal Services is a fictional product:** an intentionally small internal service-desk test target paired with an executable QA automation portfolio, not a production help desk. It demonstrates role-aware request handling, categorized service areas, API and WebSocket checks, browser and accessibility coverage, performance baselines, and CI artifact definitions a reviewer can inspect.
 
 **Primary stack:** Python, pytest + Playwright; FastAPI, OpenAPI, and WebSocket; SQL; Postman/Newman; JMeter; Docker, Redis, and MySQL; GitHub Actions, Allure, and Kubernetes; plus a Java Selenium / C# Playwright migration lab. Start with the [architecture](docs/architecture.md), then use the [quick evidence](#quick-evidence) and [coverage matrix](docs/coverage-matrix.md) to trace each claim to an executable asset.
 
 > [!NOTE]
-> All names, tickets, credentials, defect examples, and data in this repository are fictional portfolio material. No employer, customer, or production data is included.
+> All names, requests, credentials, defect examples, and data in this repository are fictional portfolio material. No employer, customer, or production data is included. QAFusion remains as a legacy technical namespace across configuration and automation assets; examples include file and package names, demo email addresses, session/cache/database/Render identifiers, and the configured health-service identifier. It is not a real organization or a second product.
 
 ## Recruiter quick evidence
 
 | What to inspect | Evidence |
 | --- | --- |
-| Product behavior | FastAPI routes and server-rendered UI in [`app/`](app/) |
+| Product behavior | Northstar request creation, service-area filtering, updates, and persisted activity in [`app/`](app/) |
 | QA design | [risk-based test strategy](docs/test-strategy.md) and [coverage matrix](docs/coverage-matrix.md) |
 | Executable automation | [`tests/`](tests/), [`postman/`](postman/), and [`performance/`](performance/) |
 | CI evidence | [workflow](.github/workflows/ci.yml): Allure, coverage, browser evidence, Newman HTML |
@@ -27,6 +27,8 @@
 | Administrator | `admin@qafusion.demo` / `Demo123!` | Assign tickets and manage fictional users |
 
 These are deliberately public, non-secret demo credentials for a disposable local database. Reset only this fictional data with `python -m scripts.reset_demo --yes`; do not use this repository or its reset command against a shared or production database.
+
+The UI labels the API and database field `priority` as **Business impact**; the JSON contract keeps `priority` for compatibility with the executable tests and Postman collection. Each request page also derives a deterministic **Demo target** from its creation time: high adds 4 hours, medium 8 hours, and low 16 hours. Those fixed values make screenshots and assertions understandable; they are not an SLA, response-time promise, or operational metric. The Activity timeline reads persisted `AuditEvent` records for creation, assignment, and updates rather than generating a fictional history in the browser.
 
 ## Quickstart
 
@@ -84,7 +86,7 @@ Docker is not required for the SQLite quickstart. Its Compose defaults are local
 
 ## CI and reports
 
-The [GitHub Actions workflow](.github/workflows/ci.yml) runs lint; unit/assets, API, contract, WebSocket, database, UI, and Newman lanes; and uploads `allure-results`, `coverage.xml`, `test-results/playwright`, `newman/report.html`, and a 14-day consolidated `ci-evidence` artifact. The Java/.NET migration lane is manual because Maven and NuGet are external dependencies; it does not represent a locally verified build unless its workflow run is available for review.
+The [GitHub Actions workflow](.github/workflows/ci.yml) defines lint; unit/assets, API, contract, WebSocket, database, UI, and Newman lanes. When the workflow runs, its upload steps collect `allure-results`, `coverage.xml`, `test-results/playwright`, `newman/report.html`, and a consolidated `ci-evidence` artifact. The Java/.NET migration lane is manual because Maven and NuGet are external dependencies; it does not represent a locally verified build unless its workflow run is available for review.
 
 ## Deploy only after your own setup
 

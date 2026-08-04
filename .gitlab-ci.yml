@@ -25,7 +25,7 @@ quality:
   stage: quality
   script: |
     ruff check .
-    pytest tests/unit tests/assets --cov=app --cov-report=xml:coverage.xml --alluredir=allure-results
+    python -m pytest tests/unit tests/assets --cov=app --cov-report=xml:coverage.xml --alluredir=allure-results
   artifacts:
     when: always
     paths:
@@ -35,7 +35,7 @@ quality:
 api:
   stage: api
   script: |
-    pytest tests/api tests/contract tests/websocket tests/database --alluredir=allure-results
+    python -m pytest tests/api tests/contract tests/websocket tests/database --alluredir=allure-results
   artifacts:
     when: always
     paths:
@@ -47,7 +47,7 @@ ui:
     PLAYWRIGHT_BROWSERS_PATH: "$CI_PROJECT_DIR/.cache/ms-playwright"
   script: |
     python -m playwright install --with-deps chromium
-    pytest tests/ui_playwright -m ui --alluredir=allure-results
+    python -m pytest tests/ui_playwright -m ui --alluredir=allure-results
   artifacts:
     when: always
     paths:

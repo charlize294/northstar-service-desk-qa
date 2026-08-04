@@ -31,7 +31,7 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Run unit and asset tests with Allure results
-        run: pytest tests/unit tests/assets --cov=app --cov-report=xml:coverage.xml --alluredir=allure-results
+        run: python -m pytest tests/unit tests/assets --cov=app --cov-report=xml:coverage.xml --alluredir=allure-results
       - name: Upload Allure results
         if: always()
         uses: actions/upload-artifact@v4
@@ -54,7 +54,7 @@ jobs:
       - name: Install project and test tools
         run: python -m pip install --upgrade pip && python -m pip install '.[test]'
       - name: Run API, contract, WebSocket, and database tests
-        run: pytest tests/api tests/contract tests/websocket tests/database --alluredir=allure-results
+        run: python -m pytest tests/api tests/contract tests/websocket tests/database --alluredir=allure-results
       - name: Upload Allure results
         if: always()
         uses: actions/upload-artifact@v4
@@ -81,7 +81,7 @@ jobs:
       - name: Install cached Playwright Chromium browser
         run: python -m playwright install --with-deps chromium
       - name: Run browser UI tests with Allure results
-        run: pytest tests/ui_playwright -m ui --alluredir=allure-results
+        run: python -m pytest tests/ui_playwright -m ui --alluredir=allure-results
       - name: Upload UI evidence and Allure results
         if: always()
         uses: actions/upload-artifact@v4

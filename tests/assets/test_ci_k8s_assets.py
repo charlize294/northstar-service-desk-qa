@@ -43,6 +43,15 @@ def test_github_actions_covers_quality_api_ui_reports_and_optional_migration_lab
         for step in ui_steps
     )
 
+    pytest_commands = [
+        step["run"]
+        for job_name in ("quality", "api", "ui")
+        for step in jobs[job_name]["steps"]
+        if "pytest" in step.get("run", "")
+    ]
+    assert len(pytest_commands) == 3
+    assert all("python -m pytest" in command for command in pytest_commands)
+
     newman_steps = jobs["newman"]["steps"]
     newman_commands = "\n".join(step.get("run", "") for step in newman_steps)
     assert "QAFusion.postman_collection.json" in newman_commands
@@ -86,6 +95,10 @@ def test_gitlab_pipeline_has_equivalent_stages_caches_and_always_artifacts():
     assert "tests/database" in pipeline["api"]["script"]
     assert "playwright install" in pipeline["ui"]["script"]
     assert "tests/ui_playwright" in pipeline["ui"]["script"]
+    assert all(
+        "python -m pytest" in pipeline[job_name]["script"]
+        for job_name in ("quality", "api", "ui")
+    )
 
     for job in (pipeline["quality"], pipeline["ui"], pipeline["report"]):
         assert job["artifacts"]["when"] == "always"

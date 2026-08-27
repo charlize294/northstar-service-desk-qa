@@ -105,7 +105,7 @@ def seeded_ticket(session_factory) -> Ticket:
         return session.scalar(select(Ticket).order_by(Ticket.id))
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def live_server_url(tmp_path_factory) -> Generator[str, None, None]:
     database_path = tmp_path_factory.mktemp("qafusion-ui") / "ui-tests.db"
     engine = create_engine(
@@ -149,4 +149,6 @@ def live_server_url(tmp_path_factory) -> Generator[str, None, None]:
     finally:
         server.should_exit = True
         thread.join(timeout=5)
+        if thread.is_alive():
+            raise RuntimeError("UI test server did not shut down")
         port_socket.close()

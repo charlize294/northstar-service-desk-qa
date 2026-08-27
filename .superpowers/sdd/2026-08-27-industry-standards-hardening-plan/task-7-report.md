@@ -21,3 +21,13 @@ Implemented and committed as `test: keep dynamic UI server socket bound`.
 ## Concerns
 
 The browser executable is unavailable on the current host, so the five existing browser-dependent tests could not run. No application-code concerns identified.
+
+## Round 1 fixes
+
+- Verified the Uvicorn thread has stopped with `thread.is_alive()` after joining, before closing the socket; shutdown failure is surfaced, including readiness-failure cleanup.
+- Changed the fixture to function scope and parametrized the health smoke three times, giving each check a fresh dynamically allocated port and server.
+
+### Verification
+
+- `python -m pytest tests/ui_playwright/test_agent_workflow.py::test_live_server_health_smoke -m ui -q --basetemp=test-results/basetemp-task7-fix`: **3 passed**.
+- `python -m ruff check tests/conftest.py tests/ui_playwright/test_agent_workflow.py`: **passed**.

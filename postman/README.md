@@ -1,6 +1,6 @@
 # Northstar Internal Services Postman and Newman suite
 
-This suite exercises the fictional Northstar Internal Services API locally as a single stateful flow. It uses only the fictional `@qafusion.demo` users and the documented demo password. `QAFusion` is retained in asset file names, the environment label, and the configured health-service identifier so the executable paths and assertions match the application; it is not an employer or customer name. No production secret belongs in either JSON file.
+This suite exercises the fictional Northstar Internal Services API locally as a single stateful flow. It uses only the fictional `@qafusion.demo` users and the documented demo password. `QAFusion` is retained in asset file names and the environment label as a technical namespace; the health-service identifier is Northstar Internal Services. It is not an employer or customer name. No production secret belongs in either JSON file.
 
 ## Start the API
 

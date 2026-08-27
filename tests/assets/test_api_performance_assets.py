@@ -49,6 +49,8 @@ def test_postman_rest_collection_covers_chained_positive_and_negative_flows():
         "Forbid customer admin access",
     }
     assert expected <= requests.keys()
+    assert "Northstar Internal Services" in _script(requests["Service health"], "test")
+    assert "QAFusion Service Desk" not in _script(requests["Service health"], "test")
 
     for item in requests.values():
         assert urlparse(_raw_url(item).replace("{{baseUrl}}", "http://localhost")).scheme in {

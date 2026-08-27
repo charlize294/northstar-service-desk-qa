@@ -115,6 +115,7 @@ def test_github_actions_covers_quality_api_ui_reports_and_optional_migration_lab
     assert all("python -m pytest" in command for command in pytest_commands)
 
     newman_steps = jobs["newman"]["steps"]
+    assert len(jobs["newman"]["env"]["SECRET_KEY"]) >= 32
     newman_commands = "\n".join(step.get("run", "") for step in newman_steps)
     assert "QAFusion.postman_collection.json" in newman_commands
     assert "QAFusion.websocket.postman_collection.json" not in newman_commands

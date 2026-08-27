@@ -30,7 +30,7 @@
               "const body = pm.response.json();",
               "const jsonSchema = {type: \"object\", required: [\"status\", \"service\", \"environment\"], additionalProperties: false, properties: {status: {const: \"ok\"}, service: {type: \"string\", minLength: 1}, environment: {type: \"string\", minLength: 1}}};",
               "pm.test(\"Health response has the documented shape\", () => pm.response.to.have.jsonSchema(jsonSchema));",
-              "pm.test(\"Health exposes the configured service identifier\", () => pm.expect(body.service).to.eql(\"QAFusion Service Desk\"));"
+              "pm.test(\"Health exposes the configured service identifier\", () => pm.expect(body.service).to.eql(\"Northstar Internal Services\"));"
             ]
           }
         }

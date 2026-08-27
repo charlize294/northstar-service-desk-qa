@@ -8,7 +8,7 @@
 **Primary stack:** Python, pytest + Playwright; FastAPI, OpenAPI, and WebSocket; SQL; Postman/Newman; JMeter; Docker, Redis, and MySQL; GitHub Actions, Allure, and Kubernetes; plus a Java Selenium / C# Playwright migration lab. Start with the [architecture](docs/architecture.md), then use the [quick evidence](#quick-evidence) and [coverage matrix](docs/coverage-matrix.md) to trace each claim to an executable asset.
 
 > [!NOTE]
-> All names, requests, credentials, defect examples, and data in this repository are fictional portfolio material. No employer, customer, or production data is included. QAFusion remains as a legacy technical namespace across configuration and automation assets; examples include file and package names, demo email addresses, session/cache/database/Render identifiers, and the configured health-service identifier. It is not a real organization or a second product.
+> All names, requests, credentials, defect examples, and data in this repository are fictional portfolio material. No employer, customer, or production data is included. QAFusion remains as a legacy technical namespace across configuration and automation assets; examples include file and package names, demo email addresses, session/cache/database/Render identifiers, and technical asset names. The configured health-service identifier is Northstar Internal Services. QAFusion is not a real organization or a second product.
 
 ## Recruiter quick evidence
 

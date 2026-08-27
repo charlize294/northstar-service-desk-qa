@@ -4,7 +4,7 @@ def test_health_endpoint_describes_demo_service(client):
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",
-        "service": "QAFusion Service Desk",
+        "service": "Northstar Internal Services",
         "environment": "test",
     }
 

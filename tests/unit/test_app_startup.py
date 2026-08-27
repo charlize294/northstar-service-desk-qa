@@ -21,7 +21,7 @@ def test_startup_resets_demo_data_when_configured(monkeypatch, session_factory) 
     )
     settings = Settings(
         app_env="demo",
-        secret_key="test-secret",
+        secret_key="t" * 32,
         database_url="sqlite://",
         demo_data_reset_on_start=True,
     )

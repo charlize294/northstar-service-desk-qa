@@ -7,7 +7,7 @@ from scripts.reset_demo import reset_demo_database
 def test_reset_demo_database_requires_explicit_confirmation() -> None:
     settings = Settings(
         app_env="demo",
-        secret_key="test-secret",
+        secret_key="t" * 32,
         database_url="sqlite://",
     )
 

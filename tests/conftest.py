@@ -1,3 +1,4 @@
+import os
 import socket
 import threading
 import time
@@ -10,6 +11,8 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from starlette.testclient import TestClient
+
+os.environ.setdefault("SECRET_KEY", "t" * 32)
 
 from app.config import Settings
 from app.main import create_app
@@ -42,7 +45,7 @@ def session_factory():
 def client(session_factory) -> Generator[TestClient, None, None]:
     settings = Settings(
         app_env="test",
-        secret_key="test-secret-key",
+        secret_key="t" * 32,
         database_url="sqlite://",
         demo_data_reset_on_start=False,
     )
@@ -114,7 +117,7 @@ def live_server_url(tmp_path_factory) -> Generator[str, None, None]:
         seed_demo_data(session)
     settings = Settings(
         app_env="test",
-        secret_key="ui-test-secret",
+        secret_key="t" * 32,
         database_url=f"sqlite:///{database_path.as_posix()}",
         demo_data_reset_on_start=False,
     )

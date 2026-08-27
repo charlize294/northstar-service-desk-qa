@@ -1,5 +1,5 @@
 from collections.abc import Generator
-from pathlib import Path
+from importlib.resources import files
 
 from alembic import command
 from alembic.config import Config
@@ -8,8 +8,6 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import get_settings
 from app.models import Base
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def create_database_engine(database_url: str) -> Engine:
@@ -25,7 +23,8 @@ SessionFactory = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 def create_schema(target_engine: Engine = engine) -> None:
-    config = Config(str(PROJECT_ROOT / "alembic.ini"))
+    config = Config()
+    config.set_main_option("script_location", str(files("migrations")))
     with target_engine.begin() as connection:
         Base.metadata.create_all(connection)
         config.attributes["connection"] = connection

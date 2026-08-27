@@ -38,10 +38,11 @@ test = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["app*"]
+include = ["app*", "migrations*"]
 
 [tool.setuptools.package-data]
 app = ["static/*", "templates/*"]
+migrations = ["script.py.mako"]
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers -p no:cacheprovider --output=test-results/playwright --screenshot=only-on-failure --video=retain-on-failure --tracing=retain-on-failure"

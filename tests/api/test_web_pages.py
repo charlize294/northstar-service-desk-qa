@@ -194,6 +194,27 @@ def test_admin_creates_demo_user_through_web_form(client):
     assert login.status_code == 303
 
 
+def test_admin_duplicate_user_form_preserves_context_and_shows_error(client):
+    sign_in(client, "admin@qafusion.demo")
+
+    response = client.post(
+        "/admin/users",
+        data={
+            "name": "Other User",
+            "email": " AGENT@QAFUSION.DEMO ",
+            "role": "agent",
+            "password": "Demo123!",
+        },
+    )
+
+    assert response.status_code == 409
+    assert "A user with that email already exists" in response.text
+    page = BeautifulSoup(response.text, "html.parser")
+    assert page.find("input", attrs={"name": "name"})["value"] == "Other User"
+    assert page.find("input", attrs={"name": "email"})["value"] == " AGENT@QAFUSION.DEMO "
+    assert page.find("option", attrs={"value": "agent", "selected": True})
+
+
 def test_anonymous_dashboard_request_redirects_to_login(client):
     response = client.get("/dashboard", follow_redirects=False)
 

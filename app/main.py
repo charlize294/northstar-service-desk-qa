@@ -11,7 +11,7 @@ from app.api import admin, auth, health, tickets, websocket
 from app.config import Settings, get_settings
 from app.database import SessionFactory, create_schema
 from app.security import AuthenticationError
-from app.services.auth import AuthorizationError
+from app.services.auth import AuthorizationError, DuplicateUserError
 from app.services.cache import MemoryCache, create_cache
 from app.services.events import TicketEventManager
 from app.services.seed import reset_demo_data, seed_demo_data
@@ -61,6 +61,10 @@ def create_app(
     @application.exception_handler(AuthorizationError)
     async def authorization_error(_request: Request, exc: AuthorizationError):
         return JSONResponse(status_code=403, content={"detail": str(exc)})
+
+    @application.exception_handler(DuplicateUserError)
+    async def duplicate_user_error(_request: Request, exc: DuplicateUserError):
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     @application.exception_handler(TicketNotFoundError)
     async def ticket_not_found(_request: Request, exc: TicketNotFoundError):

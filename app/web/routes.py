@@ -12,7 +12,7 @@ from starlette.templating import Jinja2Templates
 from app.models import User
 from app.security import AuthenticationError, create_access_token, read_access_token
 from app.service_areas import SERVICE_AREA_DEFAULT, SERVICE_AREA_LABELS, ServiceArea
-from app.services.auth import authenticate, create_user, require_role
+from app.services.auth import DuplicateUserError, authenticate, create_user, require_role
 from app.services.events import TicketEvent
 from app.services.ticket_presentation import activity_text, demo_target, iso_datetime
 from app.services.tickets import (
@@ -335,12 +335,31 @@ def web_create_user(
         user = current_user(request, session)
         if user is None:
             return login_redirect()
-        create_user(
-            session,
-            user,
-            email=email,
-            name=name,
-            role=role,
-            password=password,
-        )
+        try:
+            create_user(
+                session,
+                user,
+                email=email,
+                name=name,
+                role=role,
+                password=password,
+            )
+        except DuplicateUserError as exc:
+            users = list(session.scalars(select(User).order_by(User.role, User.name)).all())
+            return templates.TemplateResponse(
+                request,
+                "admin_users.html",
+                template_context(
+                    request,
+                    user,
+                    page_title="User management",
+                    users=users,
+                    created=False,
+                    error=str(exc),
+                    form_name=name,
+                    form_email=email,
+                    form_role=role,
+                ),
+                status_code=409,
+            )
     return RedirectResponse("/admin/users?created=1", status_code=303)

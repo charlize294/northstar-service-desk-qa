@@ -1,9 +1,12 @@
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.models import Base
+from app.models import Base, User
 from app.security import AuthenticationError
 from app.services.auth import (
     AuthorizationError,
@@ -65,6 +68,14 @@ def test_authenticate_verifies_password_against_dummy_hash_for_missing_email(mon
     ]
 
 
+def test_authenticate_rejects_missing_user_even_if_dummy_verification_succeeds(monkeypatch):
+    monkeypatch.setattr("app.services.auth.verify_password", lambda _password, _hash: True)
+
+    with make_seeded_session() as session:
+        with pytest.raises(AuthenticationError, match="Invalid email or password"):
+            authenticate(session, "missing@qafusion.demo", "anything")
+
+
 def test_duplicate_email_is_a_domain_conflict():
     with make_seeded_session() as session:
         admin = authenticate(session, "admin@qafusion.demo", "Demo123!")
@@ -77,6 +88,66 @@ def test_duplicate_email_is_a_domain_conflict():
                 role="agent",
                 password="Demo123!",
             )
+
+
+def test_concurrent_duplicate_email_is_normalized_to_domain_conflict(tmp_path, monkeypatch):
+    database_path = tmp_path / "concurrent-users.db"
+    engine = create_engine(
+        f"sqlite:///{database_path.as_posix()}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    with factory() as session:
+        seed_demo_data(session)
+        session.commit()
+
+    from app.services import auth as auth_service
+
+    real_hash_password = auth_service.hash_password
+    ready_to_insert = threading.Barrier(2)
+
+    def synchronized_hash(password):
+        encoded = real_hash_password(password)
+        ready_to_insert.wait(timeout=10)
+        return encoded
+
+    monkeypatch.setattr(auth_service, "hash_password", synchronized_hash)
+
+    def create_concurrently(email):
+        with factory() as session:
+            admin = session.scalar(select(User).where(User.role == "admin"))
+            try:
+                create_user(
+                    session,
+                    admin,
+                    email=email,
+                    name="Concurrent User",
+                    role="agent",
+                    password="Demo123!",
+                )
+            except Exception as exc:  # Return the public outcome from each request.
+                return exc
+            return "created"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(
+            executor.map(
+                create_concurrently,
+                (" Race@Example.Test ", "race@example.test"),
+            )
+        )
+
+    assert outcomes.count("created") == 1
+    duplicates = [outcome for outcome in outcomes if isinstance(outcome, DuplicateUserError)]
+    assert len(duplicates) == 1
+    assert str(duplicates[0]) == "A user with that email already exists"
+    with factory() as session:
+        assert len(
+            session.scalars(select(User).where(User.email == "race@example.test")).all()
+        ) == 1
+
+    engine.dispose()
 
 
 def test_require_role_accepts_listed_role_and_rejects_other_roles():

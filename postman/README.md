@@ -7,11 +7,14 @@ This suite exercises the fictional Northstar Internal Services API locally as a 
 From the repository root, initialize/reset the targeted demo records and start the app:
 
 ```powershell
+Copy-Item .env.example .env
+$secret = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
+(Get-Content .env) -replace '^SECRET_KEY=.*$', "SECRET_KEY=$secret" | Set-Content .env
 .\.venv\Scripts\python.exe -m scripts.reset_demo --yes
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-On macOS/Linux, use `.venv/bin/python` in the same commands. If another local port is used, override `baseUrl` in Postman or with Newman's `--env-var baseUrl=http://127.0.0.1:PORT`.
+On a fresh clone, copying `.env.example` and replacing its `SECRET_KEY` placeholder is required before reset or startup; keep `.env` local and never export that key with Postman assets. On macOS/Linux, use `.venv/bin/python`, `cp .env.example .env`, and the equivalent shell assignment. If another local port is used, override `baseUrl` in Postman or with Newman's `--env-var baseUrl=http://127.0.0.1:PORT`.
 
 ## Run the REST suite
 

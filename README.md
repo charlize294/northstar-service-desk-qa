@@ -57,11 +57,14 @@ Prerequisite: Python 3.12. From the repository root in PowerShell:
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -e '.[test]'
+Copy-Item .env.example .env
+$secret = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
+(Get-Content .env) -replace '^SECRET_KEY=.*$', "SECRET_KEY=$secret" | Set-Content .env
 .\.venv\Scripts\python.exe -m scripts.reset_demo --yes
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000/` for the UI, `http://127.0.0.1:8000/docs` for OpenAPI, and `http://127.0.0.1:8000/api/health` for health. The local default is SQLite with an in-process cache fallback; set `REDIS_URL` only when testing Redis explicitly.
+The `.env` copy is required on a fresh clone because `SECRET_KEY` has no insecure default. The command above replaces the example placeholder with a random local key; never commit `.env` or reuse this key in a shared environment. On macOS/Linux, use `.venv/bin/python`, `cp .env.example .env`, and the equivalent shell assignment. Open `http://127.0.0.1:8000/` for the UI, `http://127.0.0.1:8000/docs` for OpenAPI, and `http://127.0.0.1:8000/api/health` for health. The local default is SQLite with an in-process cache fallback; set `REDIS_URL` only when testing Redis explicitly.
 
 ### Tests and browser evidence
 
@@ -101,10 +104,10 @@ jmeter.bat -n -t performance/qafusion-baseline.jmx -Jprotocol=http -Jhost=127.0.
 JMeter and Java are external prerequisites; this is a light local baseline, not a capacity claim. [`docker-compose.yml`](docker-compose.yml) starts the app with Redis and MySQL for local integration exploration:
 
 ```powershell
-docker compose up --build
+docker compose --env-file .env up --build
 ```
 
-Docker is not required for the SQLite quickstart. Its Compose defaults are local-only and must not be treated as production credentials.
+Compose requires the `SECRET_KEY` supplied by the fresh-clone `.env` setup above and stops with an actionable error when it is absent. Docker is not required for the SQLite quickstart. Its other Compose defaults are local-only and must not be treated as production credentials.
 
 ## CI and reports
 

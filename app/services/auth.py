@@ -1,4 +1,5 @@
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import User
@@ -24,7 +25,8 @@ def authenticate(session: Session, email: str, password: str) -> User:
     normalized_email = email.strip().lower()
     user = session.scalar(select(User).where(User.email == normalized_email))
     password_hash = user.password_hash if user is not None else _DUMMY_PASSWORD_HASH
-    if not verify_password(password, password_hash):
+    password_valid = verify_password(password, password_hash)
+    if user is None or not password_valid:
         raise AuthenticationError("Invalid email or password")
     return user
 
@@ -61,6 +63,13 @@ def create_user(
         password_hash=hash_password(password),
     )
     session.add(user)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        duplicate = session.scalar(select(User.id).where(User.email == normalized_email))
+        if duplicate is not None:
+            raise DuplicateUserError("A user with that email already exists") from None
+        raise
     session.refresh(user)
     return user

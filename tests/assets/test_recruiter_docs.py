@@ -105,6 +105,19 @@ def test_recruiter_docs_explain_technical_ticket_priority_and_qafusion_namespace
         assert "Northstar Internal Services" in content
 
 
+def test_fresh_clone_guides_configure_the_required_secret_key():
+    readme = _read("README.md")
+    postman = _read("postman/README.md")
+    performance = _read("performance/README.md")
+
+    for guide in (readme, postman, performance):
+        assert "SECRET_KEY" in guide
+        assert ".env.example" in guide
+
+    assert "Copy-Item .env.example .env" in readme
+    assert "docker compose --env-file .env up --build" in readme
+
+
 def test_recruiter_docs_cover_required_portfolio_stories():
     required = {
         "docs/architecture.md": ("# Architecture", "```mermaid", "render", "secrets"),

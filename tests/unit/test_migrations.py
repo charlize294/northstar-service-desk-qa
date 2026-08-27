@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -107,6 +109,46 @@ def test_create_schema_repairs_an_incomplete_preexisting_service_area_column():
         )
         with pytest.raises(IntegrityError):
             connection.execute(text("UPDATE tickets SET service_area = 'unsupported' WHERE id = 7"))
+
+
+def test_alembic_cli_upgrades_the_configured_database_url(tmp_path):
+    database_path = tmp_path / "configured-cli.db"
+    database_url = f"sqlite:///{database_path.as_posix()}"
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text("CREATE TABLE tickets (id INTEGER PRIMARY KEY, title VARCHAR(160) NOT NULL)")
+        )
+        connection.execute(text("INSERT INTO tickets (id, title) VALUES (3, 'CLI legacy')"))
+    engine.dispose()
+
+    environment = os.environ.copy()
+    environment.update(
+        {
+            "DATABASE_URL": database_url,
+            "SECRET_KEY": "t" * 32,
+            "DEMO_DATA_RESET_ON_START": "false",
+        }
+    )
+    result = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=PROJECT_ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    configured_engine = create_engine(database_url)
+    assert _revision(configured_engine) == REVISION
+    _assert_service_area_contract(configured_engine)
+    with configured_engine.connect() as connection:
+        assert connection.scalar(text("SELECT service_area FROM tickets WHERE id = 3")) == (
+            "identity_access"
+        )
+    configured_engine.dispose()
 
 
 def test_downgrade_removes_service_area_schema_and_preserves_ticket_rows():

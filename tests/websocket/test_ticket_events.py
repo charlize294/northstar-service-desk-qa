@@ -1,13 +1,29 @@
 import asyncio
+import base64
+import hashlib
+import hmac
+import json
 from contextlib import suppress
 from types import SimpleNamespace
 
 import pytest
 from starlette.websockets import WebSocketDisconnect
+from websockets.exceptions import ConnectionClosedError
+from websockets.sync.client import connect
 
 from app.api.websocket import ticket_events
 from app.security import create_access_token
 from app.services.events import TicketEvent, TicketEventManager
+
+
+def _signed_token(payload, secret_key="t" * 32):
+    body = base64.urlsafe_b64encode(
+        json.dumps(payload, separators=(",", ":")).encode()
+    ).rstrip(b"=").decode()
+    signature = base64.urlsafe_b64encode(
+        hmac.new(secret_key.encode(), body.encode(), hashlib.sha256).digest()
+    ).rstrip(b"=").decode()
+    return f"{body}.{signature}"
 
 
 def test_cookie_authenticated_websocket_receives_ticket_event(
@@ -61,6 +77,22 @@ def test_invalid_websocket_session_cookie_is_closed_with_4401(client):
     assert error.value.code == 4401
 
 
+def test_real_uvicorn_preserves_authentication_close_code(live_server_url):
+    websocket_url = live_server_url.replace("http://", "ws://") + "/ws/tickets"
+    cases = (
+        (live_server_url, 4401),
+        (live_server_url.replace("http://", "https://"), 4403),
+    )
+
+    for origin, expected_code in cases:
+        with connect(websocket_url, origin=origin) as socket:
+            with pytest.raises(ConnectionClosedError) as error:
+                socket.recv()
+
+        assert error.value.rcvd is not None
+        assert error.value.rcvd.code == expected_code
+
+
 @pytest.mark.parametrize("origin", [None, "https://attacker.example"])
 def test_websocket_rejects_missing_or_cross_origin_with_4403(client, origin):
     login = client.post(
@@ -78,6 +110,49 @@ def test_websocket_rejects_missing_or_cross_origin_with_4403(client, origin):
     assert error.value.code == 4403
 
 
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://testserver",
+        "http://testserver:0",
+    ],
+)
+def test_websocket_rejects_cross_scheme_and_explicit_port_zero(client, origin):
+    login = client.post(
+        "/login",
+        data={"email": "agent@qafusion.demo", "password": "Demo123!"},
+        follow_redirects=False,
+    )
+    assert login.status_code == 303
+
+    with pytest.raises(WebSocketDisconnect) as error:
+        with client.websocket_connect(
+            "/ws/tickets", headers={"Origin": origin}
+        ) as socket:
+            socket.receive_text()
+
+    assert error.value.code == 4403
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        ["not", "a", "claims", "mapping"],
+        {"sub": 2, "role": "agent", "exp": "not-a-timestamp"},
+    ],
+)
+def test_websocket_normalizes_signed_malformed_claims_to_4401(client, payload):
+    client.cookies.set("qafusion_session", _signed_token(payload))
+
+    with pytest.raises(WebSocketDisconnect) as error:
+        with client.websocket_connect(
+            "/ws/tickets", headers={"Origin": "http://testserver"}
+        ) as socket:
+            socket.receive_json()
+
+    assert error.value.code == 4401
+
+
 def test_accepted_websocket_is_disconnected_after_unexpected_receive_error(
     session_factory, agent_user
 ):
@@ -86,6 +161,7 @@ def test_accepted_websocket_is_disconnected_after_unexpected_receive_error(
             self.app = application
             self.cookies = {"qafusion_session": token}
             self.headers = {"origin": "http://testserver", "host": "testserver"}
+            self.url = SimpleNamespace(scheme="ws", hostname="testserver", port=None)
             self.accepted = False
             self.sent_payloads = []
 

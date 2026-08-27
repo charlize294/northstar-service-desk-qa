@@ -4,6 +4,7 @@ import hmac
 import json
 import secrets
 import time
+from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any
 
@@ -83,9 +84,16 @@ def read_access_token(token: str, secret_key: str) -> dict[str, Any]:
     except (ValueError, TypeError, json.JSONDecodeError) as exc:
         raise AuthenticationError("invalid token") from exc
 
-    if int(payload.get("exp", 0)) <= int(time.time()):
-        raise AuthenticationError("expired token")
+    if not isinstance(payload, Mapping):
+        raise AuthenticationError("invalid token claims")
     try:
-        return {"sub": int(payload["sub"]), "role": str(payload["role"])}
-    except (KeyError, TypeError, ValueError) as exc:
+        expires_at = int(payload["exp"])
+        user_id = int(payload["sub"])
+        role = payload["role"]
+        if isinstance(payload["sub"], bool) or not isinstance(role, str) or not role:
+            raise ValueError("invalid claim types")
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise AuthenticationError("invalid token claims") from exc
+    if expires_at <= int(time.time()):
+        raise AuthenticationError("expired token")
+    return {"sub": user_id, "role": role}

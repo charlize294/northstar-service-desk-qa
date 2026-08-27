@@ -13,11 +13,14 @@ This is a **local portfolio baseline**, not a capacity test, production load mod
 From the repository root:
 
 ```powershell
+Copy-Item .env.example .env
+$secret = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
+(Get-Content .env) -replace '^SECRET_KEY=.*$', "SECRET_KEY=$secret" | Set-Content .env
 .\.venv\Scripts\python.exe -m scripts.reset_demo --yes
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Use `.venv/bin/python` instead on macOS/Linux.
+On a fresh clone, copy `.env.example` and replace its `SECRET_KEY` placeholder before resetting or starting the app; never commit the resulting `.env`. Use `.venv/bin/python`, `cp .env.example .env`, and the equivalent shell assignment on macOS/Linux.
 
 ## Non-GUI execution and HTML report
 

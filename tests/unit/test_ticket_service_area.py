@@ -86,12 +86,7 @@ def test_ticket_service_area_is_added_to_existing_sqlite_ticket_tables():
     engine = create_engine("sqlite://")
     with engine.begin() as connection:
         connection.execute(
-            text(
-                "CREATE TABLE tickets ("
-                "id INTEGER PRIMARY KEY, "
-                "title VARCHAR(160) NOT NULL"
-                ")"
-            )
+            text("CREATE TABLE tickets (id INTEGER PRIMARY KEY, title VARCHAR(160) NOT NULL)")
         )
         connection.execute(
             text("INSERT INTO tickets (id, title) VALUES (:id, :title)"),
@@ -106,9 +101,17 @@ def test_ticket_service_area_is_added_to_existing_sqlite_ticket_tables():
     indexes = {index["name"] for index in inspect(engine).get_indexes("tickets")}
     assert "ix_tickets_service_area" in indexes
     with engine.connect() as connection:
-        legacy_ticket = connection.execute(
-            text("SELECT id, title, service_area FROM tickets WHERE id = :id"), {"id": 42}
-        ).mappings().one()
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
+            "20260827_add_ticket_service_area"
+        )
+    with engine.connect() as connection:
+        legacy_ticket = (
+            connection.execute(
+                text("SELECT id, title, service_area FROM tickets WHERE id = :id"), {"id": 42}
+            )
+            .mappings()
+            .one()
+        )
     assert legacy_ticket == {
         "id": 42,
         "title": "Legacy VPN connection failure",
@@ -118,10 +121,7 @@ def test_ticket_service_area_is_added_to_existing_sqlite_ticket_tables():
     with engine.connect() as connection:
         with pytest.raises(IntegrityError):
             connection.execute(
-                text(
-                    "UPDATE tickets SET service_area = :service_area "
-                    "WHERE id = :id"
-                ),
+                text("UPDATE tickets SET service_area = :service_area WHERE id = :id"),
                 {"id": 42, "service_area": "unsupported_service_area"},
             )
 

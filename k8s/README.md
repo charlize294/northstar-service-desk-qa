@@ -1,8 +1,8 @@
 # Non-production Kubernetes manifests
 
-These manifests are a non-production deployment example for the QAFusion demo. They are not deployed by this repository and make no claim that a cluster is available.
+These manifests are a non-production deployment example for the fictional Northstar Internal Services app. They are not deployed by this repository and make no claim that a cluster is available.
 
-Before using them, build and publish the project image, then replace `REPLACE_WITH_YOUR_REGISTRY/qafusion-service-desk:demo` in `deployment.yaml` with an image reference that your cluster can pull. The ConfigMap deliberately contains only safe demo configuration; provide any real credentials through a separately managed secret mechanism if a future deployment needs them.
+Before using them, build and publish the project image, then replace `REPLACE_WITH_YOUR_REGISTRY/qafusion-service-desk:demo` in `deployment.yaml` with an image reference that your cluster can pull. The `qafusion-service-desk` image and Secret names are retained technical identifiers for compatibility, not another product name. The ConfigMap deliberately contains only safe demo configuration; provide any real credentials through a separately managed secret mechanism if a future deployment needs them.
 
 The Deployment runs one replica behind a ClusterIP Service on port 80, targets port 8000, uses `/api/health` for readiness and liveness checks, runs as the image's non-root UID, drops Linux capabilities, disallows privilege escalation, uses a read-only root filesystem, and grants SQLite an ephemeral writable `/app/data` volume. Data in that volume is lost when a pod is replaced. SQLite is also not safe for this example to scale beyond one replica: scaling requires shared storage and a production database, plus a distributed event bus rather than this process-local setup. This configuration is not suitable for production persistence or horizontal scaling.
 

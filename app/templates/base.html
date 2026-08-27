@@ -19,7 +19,7 @@
           <summary>Menu</summary>
           <nav aria-label="Mobile navigation">
             <a href="/dashboard">Service queue</a>
-            {% if user.role in ['customer', 'admin'] %}<a href="/tickets/new">New request</a>{% endif %}
+            {% if user.role in ['customer', 'admin'] %}<a href="/tickets/new">Create request</a>{% endif %}
             {% if user.role == 'admin' %}<a href="/admin/users">User management</a>{% endif %}
             <a href="/docs">API docs</a>
             <form action="/logout" method="post"><button type="submit">Sign out</button></form>
@@ -40,7 +40,7 @@
             {% if user.role in ['customer', 'admin'] %}
               <a class="side-nav__link{% if request.url.path == '/tickets/new' %} is-active{% endif %}" href="/tickets/new">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                New request
+                Create request
               </a>
             {% endif %}
             {% if user.role == 'admin' %}

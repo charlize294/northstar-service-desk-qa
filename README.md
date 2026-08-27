@@ -8,7 +8,7 @@
 **Primary stack:** Python, pytest + Playwright; FastAPI, OpenAPI, and WebSocket; SQL; Postman/Newman; JMeter; Docker, Redis, and MySQL; GitHub Actions, Allure, and Kubernetes; plus a Java Selenium / C# Playwright migration lab. Start with the [architecture](docs/architecture.md), then use the [quick evidence](#quick-evidence) and [coverage matrix](docs/coverage-matrix.md) to trace each claim to an executable asset.
 
 > [!NOTE]
-> All names, requests, credentials, defect examples, and data in this repository are fictional portfolio material. No employer, customer, or production data is included. QAFusion remains as a legacy technical namespace across configuration and automation assets; examples include file and package names, demo email addresses, session/cache/database/Render identifiers, and technical asset names. The configured health-service identifier is Northstar Internal Services. QAFusion is not a real organization or a second product.
+> All names, requests, credentials, defect examples, and data in this repository are fictional portfolio material. No employer, customer, or production data is included. Northstar Internal Services is the only product name. The legacy `QAFusion` namespace remains only where compatibility requires it: file and package names, demo email addresses, session/cache/database/Render identifiers, and technical asset names. It is not a real organization or a second product.
 
 ## Recruiter quick evidence
 
@@ -41,13 +41,13 @@ These screenshots show the fictional test target exercised by the Playwright and
 
 | Role | Sign-in | Capability |
 | --- | --- | --- |
-| Customer | `customer@qafusion.demo` / `Demo123!` | Create and view own tickets |
-| Agent | `agent@qafusion.demo` / `Demo123!` | Work assigned tickets and receive live update events |
-| Administrator | `admin@qafusion.demo` / `Demo123!` | Assign tickets and manage fictional users |
+| Customer | `customer@qafusion.demo` / `Demo123!` | Create and view own requests |
+| Agent | `agent@qafusion.demo` / `Demo123!` | Work assigned requests and receive live update events |
+| Administrator | `admin@qafusion.demo` / `Demo123!` | Assign requests and manage fictional users |
 
 These are deliberately public, non-secret demo credentials for a disposable local database. Reset only this fictional data with `python -m scripts.reset_demo --yes`; do not use this repository or its reset command against a shared or production database.
 
-The UI labels the API and database field `priority` as **Business impact**; the JSON contract keeps `priority` for compatibility with the executable tests and Postman collection. Each request page also derives a deterministic **Demo target** from its creation time: high adds 4 hours, medium 8 hours, and low 16 hours. Those fixed values make screenshots and assertions understandable; they are not an SLA, response-time promise, or operational metric. The Activity timeline reads persisted `AuditEvent` records for creation, assignment, and updates rather than generating a fictional history in the browser.
+Product copy uses **request**. The technical `ticket` namespace remains in routes, Python models, database tables, event names, and test/asset filenames to preserve the implemented API and storage contracts. Likewise, the JSON and database field `priority` maps directly to **Business impact** in the Northstar UI: low, medium, and high are the same values, not separate fields. Each request page also derives a deterministic **Demo target** from its creation time: high adds 4 hours, medium 8 hours, and low 16 hours. Those fixed values make screenshots and assertions understandable; they are not an SLA, response-time promise, or operational metric. The Activity timeline reads persisted `AuditEvent` records for creation, assignment, and updates rather than generating a fictional history in the browser.
 
 ## Quickstart
 
@@ -92,7 +92,10 @@ npx --yes newman@6 run postman/QAFusion.postman_collection.json -e postman/local
 Newman 6 does **not** execute WebSocket requests; use the separate [`postman/QAFusion.websocket.postman_collection.json`](postman/QAFusion.websocket.postman_collection.json) in Postman desktop as documented in [`postman/README.md`](postman/README.md). For the local-only JMeter baseline, follow [`performance/README.md`](performance/README.md) and run the existing plan, for example:
 
 ```powershell
-jmeter.bat -n -t performance/qafusion-baseline.jmx -Jprotocol=http -Jhost=127.0.0.1 -Jport=8000 -l performance/results/run-001/qafusion.jtl -e -o performance/results/run-001/html
+$runTimestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$runDirectory = "performance/results/run-$runTimestamp"
+New-Item -ItemType Directory -Path $runDirectory | Out-Null
+jmeter.bat -n -t performance/qafusion-baseline.jmx -Jprotocol=http -Jhost=127.0.0.1 -Jport=8000 -l "$runDirectory/qafusion.jtl" -e -o "$runDirectory/html"
 ```
 
 JMeter and Java are external prerequisites; this is a light local baseline, not a capacity claim. [`docker-compose.yml`](docker-compose.yml) starts the app with Redis and MySQL for local integration exploration:

@@ -5,7 +5,7 @@
       <h1>Service queue</h1>
       <p>Review internal service requests and route the next step.</p>
     </div>
-    {% if user.role in ['customer', 'admin'] %}<a class="button button--primary" href="/tickets/new">New request</a>{% endif %}
+    {% if user.role in ['customer', 'admin'] %}<a class="button button--primary" href="/tickets/new">Create request</a>{% endif %}
   </header>
 
   <section class="summary-strip" aria-label="Request status summary">

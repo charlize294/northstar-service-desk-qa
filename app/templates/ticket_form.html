@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
   <header class="page-header page-header--compact">
-    <div><a class="back-link" href="/dashboard">← Service queue</a><h1>Submit a request</h1><p>Share the work that needs attention and its impact on your team.</p></div>
+    <div><a class="back-link" href="/dashboard">← Service queue</a><h1>Create a support request</h1><p>Describe what you need and how it affects your work.</p></div>
   </header>
   <section class="form-surface">
     <form class="form-stack" action="/tickets/new" method="post">
-      <div class="field"><label for="title">Request summary</label><input id="title" name="title" minlength="3" maxlength="160" required></div>
-      <div class="field"><label for="description">What do you need help with?</label><textarea id="description" name="description" rows="7" minlength="10" maxlength="4000" required></textarea><small>Include what happened, who is affected, and any useful context.</small></div>
+      <div class="field"><label for="title">Title</label><input id="title" name="title" minlength="3" maxlength="160" required></div>
+      <div class="field"><label for="description">Description</label><textarea id="description" name="description" rows="7" minlength="10" maxlength="4000" required></textarea><small>Include what happened, who is affected, and any useful context.</small></div>
       <div class="field"><label for="service_area">Service area</label><select id="service_area" name="service_area">{% for value, label in service_areas %}<option value="{{ value }}"{% if selected_service_area == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
       <div class="field"><label for="priority">Business impact</label><select id="priority" name="priority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div>
-      <div class="form-actions"><a class="button button--secondary" href="/dashboard">Cancel</a><button class="button button--primary" type="submit">Submit request</button></div>
+      <div class="form-actions"><a class="button button--secondary" href="/dashboard">Cancel</a><button class="button button--primary" type="submit">Create request</button></div>
     </form>
   </section>
 {% endblock %}

@@ -26,7 +26,7 @@ Import `QAFusion.postman_collection.json` and `local.postman_environment.json`, 
 
 The create request sends the valid service area `workplace_technology`; the final list request applies the same service area and verifies every returned record matches it. The scripts chain `customerToken`, `agentToken`, `adminToken`, `agentId`, and `ticketId`. The Northstar API permits only an administrator to assign a request, while the agent is authorized to update its status, so the suite exercises both boundaries. Ticket titles receive a per-run search marker, which prevents assertions from selecting an older request. Every response checks the expected status, relevant body/schema fields, and a response-time threshold.
 
-The JSON contract continues to call the low/medium/high field `priority`; the Northstar UI labels those same values **Business impact**. This is a naming translation, not a second field. The UI's separate 4/8/16-hour Demo target is deterministic portfolio data and not an SLA; the REST collection does not present it as a service promise.
+The JSON contract continues to call the low/medium/high field `priority`; `priority` maps directly to **Business impact** in the Northstar UI. This is a naming translation, not a second field. Collection item names and variables such as `ticketId` retain the technical `ticket` namespace because they exercise the existing API contract; users create and update requests. The UI's separate 4/8/16-hour Demo target is deterministic portfolio data and not an SLA; the REST collection does not present it as a service promise.
 
 Run without a global Newman installation:
 

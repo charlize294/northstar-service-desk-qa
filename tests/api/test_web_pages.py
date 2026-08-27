@@ -252,3 +252,46 @@ def test_realtime_browser_reconnects_only_after_transient_closes(client):
     assert javascript.status_code == 200
     assert "new Set([1006, 1011, 1012, 1013, 1015])" in javascript.text
     assert "transientCloseCodes.has(event.code)" in javascript.text
+
+
+def test_customer_pages_use_northstar_request_language_without_qa_meta_copy(client):
+    login = client.get("/login")
+
+    assert login.status_code == 200
+    assert "Northstar Internal Services" in login.text
+    assert "Sign in to Northstar Internal Services" in login.text
+    assert "automated test suites" not in login.text
+    assert "Quality engineering" not in login.text
+
+    sign_in(client, "customer@qafusion.demo")
+    form = client.get("/tickets/new")
+
+    assert form.status_code == 200
+    page = BeautifulSoup(form.text, "html.parser")
+    assert page.find("h1", string="Create a support request")
+    assert page.find("label", attrs={"for": "title"}).get_text(strip=True) == "Title"
+    assert page.find("label", attrs={"for": "description"}).get_text(strip=True) == (
+        "Description"
+    )
+    assert page.find("label", attrs={"for": "priority"}).get_text(strip=True) == (
+        "Business impact"
+    )
+    assert page.find("button", string="Create request")
+
+
+def test_request_detail_uses_requester_owner_and_update_request_labels(client):
+    sign_in(client, "admin@qafusion.demo")
+
+    detail = client.get("/tickets/1")
+
+    assert detail.status_code == 200
+    page = BeautifulSoup(detail.text, "html.parser")
+    labels = {label.get_text(" ", strip=True) for label in page.select(".detail-list dt")}
+    assert {"Requester", "Owner", "Business impact"} <= labels
+    assert page.find("h2", string="Update request")
+    assert page.find("button", string="Update request")
+    assert page.find("h2", string="Assign owner")
+    assert page.find("label", attrs={"for": "assignee_id"}).get_text(strip=True) == (
+        "Owner"
+    )
+    assert page.find("button", string="Assign owner")

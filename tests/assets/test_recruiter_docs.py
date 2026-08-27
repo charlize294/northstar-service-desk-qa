@@ -38,10 +38,8 @@ def test_recruiter_readme_leads_with_scope_evidence_and_safe_demo_guidance():
     assert "https://<render-service>.onrender.com/api/health" in readme
     assert not re.search(r"https://(?!<render-service>)[^/\s]+\.onrender\.com", readme)
     assert "fictional" in readme.lower()
-    assert (
-        "qafusion remains as a legacy technical namespace across configuration "
-        "and automation assets"
-    ) in readme.lower()
+    assert "northstar internal services is the only product name" in readme.lower()
+    assert "legacy `qafusion` namespace remains only" in readme.lower()
     assert "`qafusion` remains only" not in readme.lower()
     assert "charlizepaw" in readme
     assert "https://www.linkedin.com/in/charlizepaw/" in readme
@@ -64,6 +62,47 @@ def test_recruiter_docs_map_northstar_product_behavior_to_executable_evidence():
         "tests/ui_playwright/test_mobile_smoke.py",
     ):
         assert phrase in coverage
+
+
+def test_product_and_design_docs_authorize_northstar_request_language():
+    design_system = _read("docs/ui-design-system.md")
+    for phrase in (
+        "# Northstar Internal Services UI Design System",
+        "Create a support request",
+        "Title",
+        "Description",
+        "Business impact",
+        "Requester",
+        "Owner",
+        "Update request",
+    ):
+        assert phrase in design_system
+
+    assert "Brand: `QAFusion`" not in design_system
+    assert "Ticket queue" not in design_system
+    assert "Create a support ticket" not in design_system
+
+
+def test_recruiter_docs_explain_technical_ticket_priority_and_qafusion_namespaces():
+    readme = _read("README.md").lower()
+    postman = _read("postman/README.md").lower()
+
+    assert "technical `ticket` namespace" in readme
+    assert "product copy uses **request**" in readme
+    assert "`priority` maps directly to **business impact**" in readme
+    assert "legacy `qafusion` namespace" in readme
+    assert "`priority` maps directly to **business impact**" in postman
+
+    for relative_path in (
+        "docs/architecture.md",
+        "docs/demo-script.md",
+        "docs/test-strategy.md",
+        "docs/coverage-matrix.md",
+        "k8s/README.md",
+        "performance/README.md",
+    ):
+        content = _read(relative_path)
+        assert "Northstar Internal Services" in content
 
 
 def test_recruiter_docs_cover_required_portfolio_stories():

@@ -193,6 +193,18 @@ def test_jmeter_baseline_has_expected_load_model_flow_and_checks():
     assert "connect_timeout" in defaults_xml
     assert "response_timeout" in defaults_xml
 
+    jmx = (PERFORMANCE / "qafusion-baseline.jmx").read_text(encoding="utf-8")
+    assert "${__UUID(search_marker)}" in jmx
+
+
+def test_performance_instructions_create_unique_result_directory_per_run():
+    readme = (PERFORMANCE / "README.md").read_text(encoding="utf-8")
+
+    assert "$runDirectory = \"performance/results/run-$runTimestamp\"" in readme
+    assert "Get-Date -Format 'yyyyMMdd-HHmmss'" in readme
+    assert 'runDirectory="performance/results/run-$(date +%Y%m%d-%H%M%S)"' in readme
+    assert "run-001" not in readme
+
 
 def test_asset_readmes_document_execution_limits_thresholds_and_cleanup():
     postman_readme = (POSTMAN / "README.md").read_text(encoding="utf-8").lower()

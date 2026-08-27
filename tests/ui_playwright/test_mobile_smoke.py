@@ -29,7 +29,9 @@ def test_mobile_request_workflow_has_no_page_overflow(live_server_url, page):
 
     page.get_by_role("main").get_by_role("link", name="Service queue").click()
     dashboard.open_new_request()
-    expect(page.get_by_role("heading", name="Submit a request", exact=True)).to_be_visible()
+    expect(
+        page.get_by_role("heading", name="Create a support request", exact=True)
+    ).to_be_visible()
     widths = page.evaluate(
         "({ viewport: window.innerWidth, document: document.documentElement.scrollWidth })"
     )

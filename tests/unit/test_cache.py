@@ -52,6 +52,28 @@ async def test_memory_cache_round_trips_json_values() -> None:
 
 
 @pytest.mark.asyncio
+async def test_memory_cache_expires_values_at_the_requested_ttl(monkeypatch) -> None:
+    now = [100.0]
+    monkeypatch.setattr("app.services.cache.time.monotonic", lambda: now[0])
+    cache = MemoryCache()
+
+    await cache.set("tickets", "1", {"id": 1}, ttl_seconds=5)
+    assert await cache.get("tickets", "1") == {"id": 1}
+
+    now[0] = 105.0
+    assert await cache.get("tickets", "1") is None
+
+
+@pytest.mark.asyncio
+async def test_memory_cache_does_not_retain_values_with_non_positive_ttl() -> None:
+    cache = MemoryCache()
+
+    await cache.set("tickets", "1", {"id": 1}, ttl_seconds=0)
+
+    assert await cache.get("tickets", "1") is None
+
+
+@pytest.mark.asyncio
 async def test_memory_cache_invalidates_only_the_requested_namespace() -> None:
     cache = MemoryCache()
     await cache.set("ticket-list", "queue", [1, 2])

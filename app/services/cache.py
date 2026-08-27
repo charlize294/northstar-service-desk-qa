@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
@@ -41,15 +42,22 @@ class MemoryCache(Cache):
     """Process-local cache for demo, test, and Redis fallback profiles."""
 
     def __init__(self) -> None:
-        self._values: dict[str, str] = {}
+        self._values: dict[str, tuple[str, float]] = {}
 
     @staticmethod
     def _key(namespace: str, key: str) -> str:
         return f"{namespace}:{key}"
 
     async def get(self, namespace: str, key: str) -> Any | None:
-        payload = self._values.get(self._key(namespace, key))
-        return None if payload is None else json.loads(payload)
+        cache_key = self._key(namespace, key)
+        entry = self._values.get(cache_key)
+        if entry is None:
+            return None
+        payload, expires_at = entry
+        if time.monotonic() >= expires_at:
+            self._values.pop(cache_key, None)
+            return None
+        return json.loads(payload)
 
     async def set(
         self,
@@ -59,8 +67,10 @@ class MemoryCache(Cache):
         *,
         ttl_seconds: int = 60,
     ) -> None:
-        del ttl_seconds
-        self._values[self._key(namespace, key)] = json.dumps(value)
+        self._values[self._key(namespace, key)] = (
+            json.dumps(value),
+            time.monotonic() + ttl_seconds,
+        )
 
     async def invalidate(self, namespace: str) -> None:
         prefix = f"{namespace}:"

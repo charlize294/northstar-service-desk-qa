@@ -113,6 +113,7 @@ def test_postman_environment_and_websocket_example_are_safe_and_separate():
         == values["agentToken"]
         == values["adminToken"]
         == values["ticketId"]
+        == values["sessionCookie"]
         == ""
     )
 
@@ -124,7 +125,13 @@ def test_postman_environment_and_websocket_example_are_safe_and_separate():
     assert websocket["info"]["schema"].endswith("collection/v2.1.0/collection.json")
     websocket_requests = list(_requests(websocket["item"]))
     assert len(websocket_requests) == 1
-    assert _raw_url(websocket_requests[0]).startswith("{{wsBaseUrl}}/ws/tickets?token=")
+    request = websocket_requests[0]["request"]
+    assert _raw_url(websocket_requests[0]) == "{{wsBaseUrl}}/ws/tickets"
+    assert request.get("url", {}).get("query", []) == []
+    assert {header["key"]: header["value"] for header in request["header"]} == {
+        "Cookie": "qafusion_session={{sessionCookie}}",
+        "Origin": "{{baseUrl}}",
+    }
     assert not any(
         _raw_url(item).startswith(("ws://", "wss://"))
         for item in _requests(
@@ -226,3 +233,6 @@ def test_postman_websocket_steps_initialize_ticket_before_update():
     assert "status matches the value sent" in websocket_steps
     assert "default fresh path is `in_progress`" in websocket_steps
     assert "`status` set to `resolved`" not in websocket_steps
+    assert "browser" in websocket_steps
+    assert "/login" in websocket_steps
+    assert "qafusion_session" in websocket_steps

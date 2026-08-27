@@ -51,11 +51,12 @@ Newman 6 does not execute WebSocket requests. The REST runner therefore contains
 To observe the real subscription in Postman desktop:
 
 1. With the local environment selected, run the REST collection in order through **Agent authentication**. This includes **Customer authentication** and **Create customer ticket**, so a freshly imported environment receives both `ticketId` and `agentToken` before the update.
-2. Choose **New > WebSocket** and enter `ws://127.0.0.1:8000/ws/tickets?token={{agentToken}}`. The separate collection stores the same URL template for copying/versioning; v2.1 imports may display it as an HTTP request because the portable collection schema has no WebSocket request type.
-3. Connect. No initial message is expected.
-4. Run **Update ticket status** in the REST collection. On the fresh path above, leave its default `in_progress` body unchanged; when deliberately testing another valid update, note the value sent.
-5. Confirm the message has `event` set to `ticket.updated`, `ticket_id` equal to the captured collection value, `updated_by` set to `agent@qafusion.demo`, and an `occurred_at` timestamp. Its status matches the value sent; the default fresh path is `in_progress`.
-6. Disconnect. An invalid token should be closed by the server with code `4401`.
+2. In a browser, sign in as the demo agent at `http://127.0.0.1:8000/login`. In the browser developer tools, open the cookies for `http://127.0.0.1:8000`, copy the `qafusion_session` value, and save it as `sessionCookie` in the selected Postman environment. Treat this short-lived value as a secret and do not export it.
+3. Choose **New > WebSocket** and enter `ws://127.0.0.1:8000/ws/tickets`. Add `Cookie: qafusion_session={{sessionCookie}}` and `Origin: {{baseUrl}}` before connecting. The separate collection stores the same URL and headers for copying/versioning; v2.1 imports may display it as an HTTP request because the portable collection schema has no WebSocket request type.
+4. Connect. No initial message is expected.
+5. Run **Update ticket status** in the REST collection. On the fresh path above, leave its default `in_progress` body unchanged; when deliberately testing another valid update, note the value sent.
+6. Confirm the message has `event` set to `ticket.updated`, `ticket_id` equal to the captured collection value, `updated_by` set to `agent@qafusion.demo`, and an `occurred_at` timestamp. Its status matches the value sent; the default fresh path is `in_progress`.
+7. Disconnect. A missing or invalid session cookie is closed with code `4401`; a missing or mismatched Origin is closed with code `4403`.
 
 This is a manual WebSocket check, not Newman execution.
 

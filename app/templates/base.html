@@ -7,7 +7,7 @@
     <title>{{ page_title }} · Northstar Internal Services</title>
     <link rel="stylesheet" href="{{ url_for('static', path='/styles.css') }}">
   </head>
-  <body class="{% if user %}app-body{% else %}guest-body{% endif %}"{% if ws_token %} data-ws-token="{{ ws_token }}"{% endif %}>
+  <body class="{% if user %}app-body{% else %}guest-body{% endif %}">
     <a class="skip-link" href="#main-content">Skip to content</a>
     {% if user %}
       <div class="mobile-bar">

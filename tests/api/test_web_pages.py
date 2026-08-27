@@ -228,3 +228,27 @@ def test_realtime_live_region_uses_request_terminology(client):
     assert response.status_code == 200
     assert "liveRegion.textContent = `Request ${event.ticket_id}" in response.text
     assert "liveRegion.textContent = `Ticket ${event.ticket_id}" not in response.text
+
+
+def test_realtime_browser_transport_exposes_no_query_credential(client):
+    sign_in(client, "agent@qafusion.demo")
+
+    dashboard = client.get("/dashboard")
+    javascript = client.get("/static/app.js")
+
+    assert dashboard.status_code == 200
+    assert javascript.status_code == 200
+    assert "data-ws-token" not in dashboard.text
+    assert "?token=" not in dashboard.text
+    assert "?token=" not in javascript.text
+    assert "new WebSocket(`${protocol}://${window.location.host}/ws/tickets`)" in (
+        javascript.text
+    )
+
+
+def test_realtime_browser_reconnects_only_after_transient_closes(client):
+    javascript = client.get("/static/app.js")
+
+    assert javascript.status_code == 200
+    assert "new Set([1006, 1011, 1012, 1013, 1015])" in javascript.text
+    assert "transientCloseCodes.has(event.code)" in javascript.text

@@ -46,11 +46,17 @@ class TicketEventManager:
     async def publish(self, event: TicketEvent) -> None:
         async with self._lock:
             recipients = tuple(self._connections)
-        stale: list[WebSocket] = []
-        for websocket in recipients:
+        payload = event.as_payload()
+
+        async def send(websocket: WebSocket) -> WebSocket | None:
             try:
-                await websocket.send_json(event.as_payload())
-            except RuntimeError:
-                stale.append(websocket)
+                await asyncio.wait_for(websocket.send_json(payload), timeout=2)
+            except Exception:
+                return websocket
+            return None
+
+        stale = await asyncio.gather(*(send(websocket) for websocket in recipients))
         for websocket in stale:
+            if websocket is None:
+                continue
             await self.disconnect(websocket)

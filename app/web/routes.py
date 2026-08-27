@@ -74,14 +74,7 @@ def login_redirect() -> RedirectResponse:
 
 
 def template_context(request: Request, user: User | None, **values):
-    context = {"request": request, "user": user, **values}
-    if user is not None:
-        context["ws_token"] = create_access_token(
-            user.id,
-            user.role,
-            request.app.state.settings.secret_key,
-        )
-    return context
+    return {"request": request, "user": user, **values}
 
 
 @router.get("/", response_class=HTMLResponse)

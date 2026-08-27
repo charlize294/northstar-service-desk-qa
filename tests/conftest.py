@@ -124,25 +124,29 @@ def live_server_url(tmp_path_factory) -> Generator[str, None, None]:
         demo_data_reset_on_start=False,
     )
     application = create_app(settings=settings, session_factory=factory)
-    with socket.socket() as port_socket:
-        port_socket.bind(("127.0.0.1", 0))
-        port = port_socket.getsockname()[1]
+    port_socket = socket.socket()
+    port_socket.bind(("127.0.0.1", 0))
+    port_socket.listen()
+    port = port_socket.getsockname()[1]
     server = uvicorn.Server(
         uvicorn.Config(application, host="127.0.0.1", port=port, log_level="warning")
     )
-    thread = threading.Thread(target=server.run, daemon=True)
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [port_socket]}, daemon=True)
     thread.start()
     url = f"http://127.0.0.1:{port}"
-    for _ in range(40):
-        try:
-            with urlopen(f"{url}/api/health", timeout=1) as response:
-                if response.status == 200:
-                    break
-        except OSError:
-            time.sleep(0.1)
-    else:
+    try:
+        for _ in range(40):
+            try:
+                with urlopen(f"{url}/api/health", timeout=1) as response:
+                    if response.status == 200:
+                        break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            server.should_exit = True
+            raise RuntimeError("UI test server did not become ready")
+        yield url
+    finally:
         server.should_exit = True
-        raise RuntimeError("UI test server did not become ready")
-    yield url
-    server.should_exit = True
-    thread.join(timeout=5)
+        thread.join(timeout=5)
+        port_socket.close()

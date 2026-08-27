@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "49e38153-5528-48a3-8c80-cf1a9cfe08a8",
     "name": "Northstar Internal Services REST portfolio",
-    "description": "Portable REST workflow for the fictional Northstar Internal Services product. QAFusion remains the executable-asset prefix and configured health identifier. Run the requests in collection order. The WebSocket example is intentionally kept in QAFusion.websocket.postman_collection.json because Newman does not execute WebSocket requests.",
+    "description": "Portable REST workflow for the fictional Northstar Internal Services product. QAFusion remains the executable-asset prefix, while the health identifier is Northstar Internal Services. Run the requests in collection order. The WebSocket example is intentionally kept in QAFusion.websocket.postman_collection.json because Newman does not execute WebSocket requests.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [

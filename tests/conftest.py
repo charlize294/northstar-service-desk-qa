@@ -38,6 +38,7 @@ def session_factory():
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     with factory() as session:
         seed_demo_data(session)
+        session.commit()
     return factory
 
 
@@ -115,6 +116,7 @@ def live_server_url(tmp_path_factory) -> Generator[str, None, None]:
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     with factory() as session:
         seed_demo_data(session)
+        session.commit()
     settings = Settings(
         app_env="test",
         secret_key="t" * 32,

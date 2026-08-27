@@ -38,7 +38,8 @@ def create_app(
                     if runtime_settings.demo_data_reset_on_start:
                         reset_demo_data(session)
                     else:
-                        seed_demo_data(session)
+                        with session.begin():
+                            seed_demo_data(session)
             yield
         finally:
             await application.state.cache.close()

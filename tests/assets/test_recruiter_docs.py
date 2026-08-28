@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,10 +17,38 @@ EXPECTED_SCREENSHOT_DIMENSIONS = {
     "docs/images/request-detail-desktop.png": (1265, 712),
     "docs/images/request-detail-mobile.png": (375, 812),
 }
+RENDER_DEPLOYMENT_URL = re.compile(
+    r"https?://(?!<render-service>)[^/\s]+\.onrender\.com",
+    flags=re.IGNORECASE,
+)
 
 
 def _read(relative_path: str) -> str:
     return (ROOT / relative_path).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "url",
+    (
+        "http://real-service.onrender.com",
+        "HTTP://real-service.onrender.com",
+        "HTTPS://real-service.onrender.com",
+        "HtTpS://Real-Service.OnRender.Com",
+    ),
+)
+def test_render_deployment_url_guard_recognizes_real_service_urls(url: str):
+    assert RENDER_DEPLOYMENT_URL.search(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    (
+        "https://<render-service>.onrender.com/",
+        "HTTP://<render-service>.ONRENDER.COM/",
+    ),
+)
+def test_render_deployment_url_guard_allows_documented_placeholder(url: str):
+    assert not RENDER_DEPLOYMENT_URL.search(url)
 
 
 def test_recruiter_readme_leads_with_scope_evidence_and_safe_demo_guidance():
@@ -37,7 +66,7 @@ def test_recruiter_readme_leads_with_scope_evidence_and_safe_demo_guidance():
     assert "https://<render-service>.onrender.com/" in readme
     assert "https://<render-service>.onrender.com/docs" in readme
     assert "https://<render-service>.onrender.com/api/health" in readme
-    assert not re.search(r"https://(?!<render-service>)[^/\s]+\.onrender\.com", readme)
+    assert not RENDER_DEPLOYMENT_URL.search(readme)
     assert "fictional" in readme.lower()
     assert "northstar internal services is the only product name" in readme.lower()
     assert "legacy `qafusion` namespace remains only" in readme.lower()

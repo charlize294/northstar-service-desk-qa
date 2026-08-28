@@ -27,6 +27,8 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -e '.[test]'
 ```
 
+### Windows PowerShell
+
 From the repository root, after that bootstrap:
 
 ```powershell
@@ -37,7 +39,32 @@ $secret = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_url
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-On a fresh clone, copy `.env.example` and replace its `SECRET_KEY` placeholder before resetting or starting the app; never commit the resulting `.env`. Use `.venv/bin/python`, `cp .env.example .env`, and the equivalent shell assignment on macOS/Linux.
+### macOS/Linux (POSIX shell)
+
+From the repository root, after the POSIX bootstrap above:
+
+```sh
+cp .env.example .env
+secret="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+SECRET_KEY="$secret" .venv/bin/python - <<'PY'
+from pathlib import Path
+import os
+
+env_path = Path(".env")
+text = env_path.read_text(encoding="utf-8")
+lines = text.splitlines(keepends=True)
+matches = [index for index, line in enumerate(lines) if line.startswith("SECRET_KEY=")]
+if len(matches) != 1:
+    raise SystemExit(".env must contain exactly one SECRET_KEY= entry")
+line_ending = "\r\n" if "\r\n" in text else "\n"
+lines[matches[0]] = f"SECRET_KEY={os.environ['SECRET_KEY']}{line_ending}"
+env_path.write_text("".join(lines), encoding="utf-8")
+PY
+.venv/bin/python -m scripts.reset_demo --yes
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+On a fresh clone, copy `.env.example` and replace its `SECRET_KEY` placeholder before resetting or starting the app; never commit the resulting `.env`.
 
 ## Non-GUI execution and HTML report
 

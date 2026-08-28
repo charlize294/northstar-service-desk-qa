@@ -71,6 +71,45 @@ Implementation commit: `f3fa0a9 fix: correct JMeter UUID marker flow`.
 - JMeter is not installed in this workspace, so the `.jmx` was validated through XML parsing and asset assertions rather than an actual JMeter run.
 - Existing untracked `uv.lock` and generated `.pytest-*` directories were preserved unchanged.
 
+## GitHub PR review fix wave — Unix performance setup
+
+### Files changed
+
+- `performance/README.md`: labeled the Windows PowerShell setup and added a complete executable macOS/Linux `sh` setup. The POSIX flow copies `.env.example`, generates a local 48-character-plus secret with `.venv/bin/python` and `secrets`, replaces exactly the existing `SECRET_KEY=` entry through a Python heredoc, resets demo data, and starts Uvicorn on `127.0.0.1:8000`. The warning never to commit `.env` remains.
+
+### Verification
+
+POSIX syntax validation used the repository Git Bash without executing the setup:
+
+```text
+$posix | & 'C:\Program Files\Git\bin\bash.exe' -n
+bash -n passed
+```
+
+Named asset tests:
+
+```text
+.venv\Scripts\python.exe -m pytest tests/assets/test_api_performance_assets.py tests/assets/test_recruiter_docs.py -q --basetemp=.pytest-unix-followup
+.......................                                                  [100%]
+23 passed in 0.10s
+```
+
+Ruff and formatting checks:
+
+```text
+.venv\Scripts\ruff.exe check tests/assets
+All checks passed!
+git diff --check
+(no output; exit code 0)
+```
+
+### Self-review and concerns
+
+- The POSIX setup avoids GNU-only `sed -i` behavior and refuses to proceed unless `.env` contains exactly one `SECRET_KEY=` entry.
+- No source-text README change-detector test was added, per the human-facing documentation ruling.
+- No real secret was printed or added to tracked files; the setup generates it only at runtime.
+- Existing untracked `uv.lock` and `.pytest-*` directories were preserved. JMeter execution was not required for this documentation-only correction.
+
 ## GitHub PR review fix wave
 
 ### Findings and files changed

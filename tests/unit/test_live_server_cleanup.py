@@ -33,9 +33,9 @@ def test_process_cleanup_stops_a_real_child_gracefully() -> None:
         args=(stop_event, ready_event),
     )
     process.start()
-    assert ready_event.wait(timeout=5)
 
     try:
+        assert ready_event.wait(timeout=5)
         stage = stop_server_process(process, stop_event, timeout=1)
         assert stage == "graceful"
         assert not process.is_alive()
@@ -52,9 +52,9 @@ def test_process_cleanup_terminates_a_real_child_that_ignores_graceful_stop() ->
         args=(stop_event, ready_event),
     )
     process.start()
-    assert ready_event.wait(timeout=5)
 
     try:
+        assert ready_event.wait(timeout=5)
         stage = stop_server_process(process, stop_event, timeout=1)
         assert stage == "terminated"
         assert not process.is_alive()
@@ -73,10 +73,10 @@ def test_process_cleanup_kills_a_real_child_when_terminate_does_not_stop_it(
         args=(stop_event, ready_event),
     )
     process.start()
-    assert ready_event.wait(timeout=5)
-    monkeypatch.setattr(process, "terminate", lambda: None)
 
     try:
+        assert ready_event.wait(timeout=5)
+        monkeypatch.setattr(process, "terminate", lambda: None)
         stage = stop_server_process(process, stop_event, timeout=1)
         assert stage == "killed"
         assert not process.is_alive()

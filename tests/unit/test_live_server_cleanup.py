@@ -1,90 +1,84 @@
+import time
+from multiprocessing import get_context
+
 import pytest
-from conftest import _shutdown_live_server
+
+from tests.support.live_server_process import stop_server_process
 
 
-class _Server:
-    def __init__(self, events):
-        self.events = events
-        self.should_exit = False
-        self._force_exit = False
-
-    @property
-    def force_exit(self):
-        return self._force_exit
-
-    @force_exit.setter
-    def force_exit(self, value):
-        self.events.append("force_exit")
-        self._force_exit = value
+def _stop_when_signaled(stop_event, ready_event) -> None:
+    ready_event.set()
+    stop_event.wait()
 
 
-class _Socket:
-    def __init__(self, events):
-        self.events = events
-        self.closed = False
-
-    def close(self):
-        self.events.append("close")
-        self.closed = True
+def _ignore_stop_signal(_stop_event, ready_event) -> None:
+    ready_event.set()
+    while True:
+        time.sleep(0.05)
 
 
-class _Thread:
-    def __init__(self, events, server, port_socket, stops_after_close):
-        self.events = events
-        self.server = server
-        self.port_socket = port_socket
-        self.stops_after_close = stops_after_close
-        self.alive = True
-        self.joins = 0
-
-    def join(self, timeout):
-        self.events.append(("join", timeout))
-        self.joins += 1
-        if (
-            self.joins == 2
-            and self.stops_after_close
-            and self.server.force_exit
-            and self.port_socket.closed
-        ):
-            self.alive = False
-
-    def is_alive(self):
-        self.events.append("is_alive")
-        return self.alive
+def _close_process(process) -> None:
+    if process.is_alive():
+        process.kill()
+        process.join(timeout=5)
+    process.close()
 
 
-def test_live_server_cleanup_rejoins_after_socket_close_before_success():
-    events = []
-    port_socket = _Socket(events)
-    server = _Server(events)
-    thread = _Thread(events, server, port_socket, stops_after_close=True)
+def test_process_cleanup_stops_a_real_child_gracefully() -> None:
+    context = get_context("spawn")
+    stop_event = context.Event()
+    ready_event = context.Event()
+    process = context.Process(
+        target=_stop_when_signaled,
+        args=(stop_event, ready_event),
+    )
+    process.start()
+    assert ready_event.wait(timeout=5)
 
-    _shutdown_live_server(server, thread, port_socket)
-
-    assert events == [
-        ("join", 5),
-        "is_alive",
-        "force_exit",
-        "close",
-        ("join", 5),
-        "is_alive",
-    ]
+    try:
+        stage = stop_server_process(process, stop_event, timeout=1)
+        assert stage == "graceful"
+        assert not process.is_alive()
+    finally:
+        _close_process(process)
 
 
-def test_live_server_cleanup_closes_socket_before_reporting_stuck_thread():
-    events = []
-    port_socket = _Socket(events)
-    server = _Server(events)
-    thread = _Thread(events, server, port_socket, stops_after_close=False)
+def test_process_cleanup_terminates_a_real_child_that_ignores_graceful_stop() -> None:
+    context = get_context("spawn")
+    stop_event = context.Event()
+    ready_event = context.Event()
+    process = context.Process(
+        target=_ignore_stop_signal,
+        args=(stop_event, ready_event),
+    )
+    process.start()
+    assert ready_event.wait(timeout=5)
 
-    with pytest.raises(RuntimeError, match="did not shut down"):
-        _shutdown_live_server(server, thread, port_socket)
+    try:
+        stage = stop_server_process(process, stop_event, timeout=1)
+        assert stage == "terminated"
+        assert not process.is_alive()
+    finally:
+        _close_process(process)
 
-    assert events == [
-        ("join", 5),
-        "is_alive",
-        "force_exit",
-        "close",
-        ("join", 5),
-        "is_alive",
-    ]
+
+def test_process_cleanup_kills_a_real_child_when_terminate_does_not_stop_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    context = get_context("spawn")
+    stop_event = context.Event()
+    ready_event = context.Event()
+    process = context.Process(
+        target=_ignore_stop_signal,
+        args=(stop_event, ready_event),
+    )
+    process.start()
+    assert ready_event.wait(timeout=5)
+    monkeypatch.setattr(process, "terminate", lambda: None)
+
+    try:
+        stage = stop_server_process(process, stop_event, timeout=1)
+        assert stage == "killed"
+        assert not process.is_alive()
+    finally:
+        _close_process(process)

@@ -57,7 +57,13 @@ lines = text.splitlines(keepends=True)
 matches = [index for index, line in enumerate(lines) if line.startswith("SECRET_KEY=")]
 if len(matches) != 1:
     raise SystemExit(".env must contain exactly one SECRET_KEY= entry")
-line_ending = "\r\n" if "\r\n" in text else "\n"
+secret_line = lines[matches[0]]
+if secret_line.endswith("\r\n"):
+    line_ending = "\r\n"
+elif secret_line.endswith("\n"):
+    line_ending = "\n"
+else:
+    line_ending = ""
 lines[matches[0]] = f"SECRET_KEY={os.environ['SECRET_KEY']}{line_ending}"
 with env_path.open("w", encoding="utf-8", newline="") as env_file:
     env_file.write("".join(lines))

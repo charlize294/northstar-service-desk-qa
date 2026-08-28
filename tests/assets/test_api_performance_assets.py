@@ -6,6 +6,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 from xml.etree import ElementTree
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 POSTMAN = ROOT / "postman"
 PERFORMANCE = ROOT / "performance"
@@ -260,7 +262,31 @@ def test_postman_websocket_steps_initialize_ticket_before_update():
     assert "ws://127.0.0.1:8000/ws/tickets" not in websocket_steps
 
 
-def test_unix_env_setup_heredoc_preserves_mixed_line_endings(tmp_path):
+@pytest.mark.parametrize(
+    ("original", "expected"),
+    [
+        pytest.param(
+            b"FIRST=one\r\nSECRET_KEY=old\r\nMIXED=two\nTRAIL=three\r\n",
+            b"FIRST=one\r\nSECRET_KEY=new-secret-value\r\nMIXED=two\nTRAIL=three\r\n",
+            id="secret-line-uses-crlf",
+        ),
+        pytest.param(
+            b"FIRST=one\r\nSECRET_KEY=old\nMIXED=two\r\nTRAIL=three\r\n",
+            b"FIRST=one\r\nSECRET_KEY=new-secret-value\nMIXED=two\r\nTRAIL=three\r\n",
+            id="secret-line-uses-lf",
+        ),
+        pytest.param(
+            b"FIRST=one\r\nTRAIL=three\r\nSECRET_KEY=old",
+            b"FIRST=one\r\nTRAIL=three\r\nSECRET_KEY=new-secret-value",
+            id="secret-line-has-no-terminator",
+        ),
+    ],
+)
+def test_unix_env_setup_heredoc_preserves_secret_key_line_ending(
+    tmp_path,
+    original,
+    expected,
+):
     readme = (PERFORMANCE / "README.md").read_bytes()
     heredoc_marker = b"<<'PY'"
     marker_start = readme.index(heredoc_marker) + len(heredoc_marker)
@@ -268,8 +294,6 @@ def test_unix_env_setup_heredoc_preserves_mixed_line_endings(tmp_path):
     script_end = readme.index(b"\nPY", script_start)
     script = readme[script_start:script_end].decode("utf-8")
 
-    original = b"FIRST=one\r\nSECRET_KEY=old\r\nMIXED=two\nTRAIL=three\r\n"
-    expected = b"FIRST=one\r\nSECRET_KEY=new-secret-value\r\nMIXED=two\nTRAIL=three\r\n"
     (tmp_path / ".env").write_bytes(original)
     environment = {**os.environ, "SECRET_KEY": "new-secret-value"}
 

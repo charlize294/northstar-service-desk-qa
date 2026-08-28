@@ -21,3 +21,52 @@ Commands were run from the repository root with `PLAYWRIGHT_BROWSERS_PATH=.playw
 
 - The default pytest temp directory is access-restricted in this workspace; the full suite required the repository-local `--basetemp` shown above. The rerun completed successfully.
 - Java Maven and .NET migration executions remain dependent on their documented external tool/package availability; the Python asset checks passed.
+
+## Fix Round 1 — JMeter UUID marker flow
+
+### Files changed
+
+- `performance/qafusion-baseline.jmx`: replaced the unsupported parameterized UUID call with a per-iteration JSR223 marker initializer using `${__UUID()}`, then reused `${search_marker}` in the create title, search query, and response assertion.
+- `tests/assets/test_api_performance_assets.py`: changed the stale UUID expectation and added assertions covering the valid function, marker initializer, and create/search correlation.
+- `docs/superpowers/specs/2026-08-27-industry-standards-hardening-design.md`: corrected the UUID validity and review-verification statements.
+- `docs/superpowers/plans/2026-08-27-industry-standards-hardening-plan.md`: corrected the global constraint, Task 8 implementation/test requirements, and Task 9 review instruction.
+
+### TDD evidence
+
+RED command:
+
+```text
+.venv\\Scripts\\python.exe -m pytest tests/assets/test_api_performance_assets.py -q
+```
+
+RED output:
+
+```text
+..F...                                                                   [100%]
+1 failed, 5 passed in 0.36s
+AssertionError: assert "${__UUID()}" in jmx
+```
+
+GREEN command:
+
+```text
+.venv\\Scripts\\python.exe -m pytest tests/assets/test_api_performance_assets.py -q
+```
+
+GREEN output: `6 passed in 0.03s`.
+
+Lint and diff checks:
+
+```text
+.venv\\Scripts\\ruff.exe check tests/assets/test_api_performance_assets.py
+All checks passed!
+git diff --check
+(no output; exit code 0)
+```
+
+Implementation commit: `f3fa0a9 fix: correct JMeter UUID marker flow`.
+
+### Concerns
+
+- JMeter is not installed in this workspace, so the `.jmx` was validated through XML parsing and asset assertions rather than an actual JMeter run.
+- Existing untracked `uv.lock` and generated `.pytest-*` directories were preserved unchanged.

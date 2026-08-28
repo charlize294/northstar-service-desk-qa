@@ -202,3 +202,61 @@ All checks passed!
 git diff --check
 (no output; exit code 0)
 ```
+
+## GitHub PR review fix wave — preserve Unix env line endings
+
+### Files changed
+
+- performance/README.md: changed the executable POSIX heredoc to open .env for reading and writing with UTF-8 and newline="", preserving untouched mixed CRLF/LF bytes while retaining the exact-one-SECRET_KEY validation and chosen replacement ending.
+- tests/assets/test_api_performance_assets.py: added a behavior-level test that extracts and executes the actual README heredoc in a temporary directory against literal mixed line-ending bytes.
+
+### TDD evidence
+
+RED command:
+
+```text
+.venv\Scripts\python.exe -m pytest tests/assets/test_api_performance_assets.py::test_unix_env_setup_heredoc_preserves_mixed_line_endings -q --basetemp=.pytest-env-line-endings-red
+```
+
+RED output: F; the subprocess completed but exact byte comparison failed at index 49 (b'\r' != b'\n'), demonstrating universal-newline normalization of an untouched CRLF line.
+
+GREEN command:
+
+```text
+.venv\Scripts\python.exe -m pytest tests/assets/test_api_performance_assets.py::test_unix_env_setup_heredoc_preserves_mixed_line_endings -q --basetemp=.pytest-env-line-endings-green-2
+```
+
+GREEN output: 1 passed in 0.18s.
+
+### Verification
+
+Complete performance and recruiter asset suites:
+
+```text
+.venv\Scripts\python.exe -m pytest tests/assets/test_api_performance_assets.py tests/assets/test_recruiter_docs.py -q --basetemp=.pytest-env-line-endings-assets-2
+........................                                                 [100%]
+24 passed in 0.24s
+```
+
+All README sh blocks were extracted and syntax-checked with repository Git Bash:
+
+```text
+$paths = rg --files -g 'README.md'; ... | & 'C:\Program Files\Git\bin\bash.exe' -n
+bash -n passed for 4 README sh blocks
+```
+
+Ruff and diff checks:
+
+```text
+.venv\Scripts\ruff.exe check tests/assets/test_api_performance_assets.py
+All checks passed!
+git diff --check
+(no output; exit code 0)
+```
+
+### Self-review and concerns
+
+- The test executes the README heredoc itself rather than duplicating its transformation or checking for newline="" text.
+- The runtime secret remains generated only in the disposable shell environment; no secret was printed or added to tracked files.
+- The temporary subprocess test directory was repository-local and disposable; the real .env, database, and generated artifacts were not overwritten.
+- Existing untracked uv.lock and .pytest-* artifacts were preserved. JMeter was not run because this follow-up changes only the Unix setup heredoc.

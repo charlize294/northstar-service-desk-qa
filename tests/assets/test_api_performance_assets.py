@@ -1,4 +1,7 @@
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import urlparse
 from xml.etree import ElementTree
@@ -255,3 +258,28 @@ def test_postman_websocket_steps_initialize_ticket_before_update():
     assert "change only its scheme from `http` to `ws`" in websocket_steps
     assert "same host and port as `baseurl`" in websocket_steps
     assert "ws://127.0.0.1:8000/ws/tickets" not in websocket_steps
+
+
+def test_unix_env_setup_heredoc_preserves_mixed_line_endings(tmp_path):
+    readme = (PERFORMANCE / "README.md").read_bytes()
+    heredoc_marker = b"<<'PY'"
+    marker_start = readme.index(heredoc_marker) + len(heredoc_marker)
+    script_start = readme.index(b"\n", marker_start) + 1
+    script_end = readme.index(b"\nPY", script_start)
+    script = readme[script_start:script_end].decode("utf-8")
+
+    original = b"FIRST=one\r\nSECRET_KEY=old\r\nMIXED=two\nTRAIL=three\r\n"
+    expected = b"FIRST=one\r\nSECRET_KEY=new-secret-value\r\nMIXED=two\nTRAIL=three\r\n"
+    (tmp_path / ".env").write_bytes(original)
+    environment = {**os.environ, "SECRET_KEY": "new-secret-value"}
+
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / ".env").read_bytes() == expected

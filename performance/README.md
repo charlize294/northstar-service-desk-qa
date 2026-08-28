@@ -51,14 +51,16 @@ from pathlib import Path
 import os
 
 env_path = Path(".env")
-text = env_path.read_text(encoding="utf-8")
+with env_path.open("r", encoding="utf-8", newline="") as env_file:
+    text = env_file.read()
 lines = text.splitlines(keepends=True)
 matches = [index for index, line in enumerate(lines) if line.startswith("SECRET_KEY=")]
 if len(matches) != 1:
     raise SystemExit(".env must contain exactly one SECRET_KEY= entry")
 line_ending = "\r\n" if "\r\n" in text else "\n"
 lines[matches[0]] = f"SECRET_KEY={os.environ['SECRET_KEY']}{line_ending}"
-env_path.write_text("".join(lines), encoding="utf-8")
+with env_path.open("w", encoding="utf-8", newline="") as env_file:
+    env_file.write("".join(lines))
 PY
 .venv/bin/python -m scripts.reset_demo --yes
 .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000

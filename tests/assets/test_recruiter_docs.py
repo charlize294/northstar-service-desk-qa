@@ -1,6 +1,7 @@
 import re
-import struct
 from pathlib import Path
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
@@ -144,7 +145,11 @@ def test_recruiter_docs_reference_existing_local_assets_and_are_not_placeholder_
                 f"Broken local link in {document.relative_to(ROOT)}: {target}"
             )
 
-    readme = _read("README.md")
+    readme_path = ROOT / "README.md"
+    readme = readme_path.read_text(encoding="utf-8")
+    linked_targets = {
+        (readme_path.parent / target).resolve() for target in local_links.findall(readme)
+    }
     for path in (
         "postman/QAFusion.postman_collection.json",
         "postman/local.postman_environment.json",
@@ -153,8 +158,9 @@ def test_recruiter_docs_reference_existing_local_assets_and_are_not_placeholder_
         ".github/workflows/ci.yml",
         "tests/ui_playwright",
     ):
-        assert (ROOT / path).exists()
-        assert path in readme
+        required_path = (ROOT / path).resolve()
+        assert required_path.exists()
+        assert required_path in linked_targets, f"README must link to {path}"
 
 
 def test_readme_links_public_allure_report_and_committed_portfolio_screenshots():
@@ -171,11 +177,14 @@ def test_readme_links_public_allure_report_and_committed_portfolio_screenshots()
 
 def test_portfolio_screenshots_are_valid_pngs_with_expected_dimensions():
     for relative_path, expected_dimensions in EXPECTED_SCREENSHOT_DIMENSIONS.items():
-        image_bytes = (ROOT / relative_path).read_bytes()
+        screenshot = ROOT / relative_path
+        with Image.open(screenshot) as image:
+            image.verify()
 
-        assert image_bytes[:8] == b"\x89PNG\r\n\x1a\n"
-        assert image_bytes[12:16] == b"IHDR"
-        assert struct.unpack(">II", image_bytes[16:24]) == expected_dimensions
+        with Image.open(screenshot) as image:
+            image.load()
+            assert image.format == "PNG"
+            assert image.size == expected_dimensions
 
 
 def test_readme_describes_playwright_and_allure_outputs_as_separate_ci_artifacts():

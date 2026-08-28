@@ -74,7 +74,8 @@ In a second terminal, run non-UI tests:
 .\.venv\Scripts\python.exe -m pytest tests/unit tests/assets tests/api tests/contract tests/websocket tests/database
 ```
 
-Install Chromium in the project-local cache (rather than a global cache), then run UI tests:
+Install Chromium in the project-local cache (rather than a global cache), then run the
+[UI Playwright suite](tests/ui_playwright/):
 
 ```powershell
 $env:PLAYWRIGHT_BROWSERS_PATH = (Join-Path (Get-Location) ".playwright-browsers")
@@ -86,13 +87,15 @@ Playwright’s [browser-installation guidance](https://playwright.dev/python/doc
 
 ### API, performance, and containers
 
-With the local server running, use the supported REST collection:
+With the local server running, use the supported
+[REST collection](postman/QAFusion.postman_collection.json) with the
+[local Postman environment](postman/local.postman_environment.json):
 
 ```powershell
 npx --yes newman@6 run postman/QAFusion.postman_collection.json -e postman/local.postman_environment.json --reporters cli
 ```
 
-Newman 6 does **not** execute WebSocket requests; use the separate [`postman/QAFusion.websocket.postman_collection.json`](postman/QAFusion.websocket.postman_collection.json) in Postman desktop as documented in [`postman/README.md`](postman/README.md). For the local-only JMeter baseline, follow [`performance/README.md`](performance/README.md) and run the existing plan, for example:
+Newman 6 does **not** execute WebSocket requests; use the separate [`postman/QAFusion.websocket.postman_collection.json`](postman/QAFusion.websocket.postman_collection.json) in Postman desktop as documented in [`postman/README.md`](postman/README.md). For the local-only JMeter baseline, follow [`performance/README.md`](performance/README.md) and run the [existing plan](performance/qafusion-baseline.jmx), for example:
 
 ```powershell
 $runTimestamp = Get-Date -Format 'yyyyMMdd-HHmmss'

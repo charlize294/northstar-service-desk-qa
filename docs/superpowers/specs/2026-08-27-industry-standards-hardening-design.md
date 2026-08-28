@@ -14,9 +14,10 @@ performance tooling, documentation, and UI copy.
 
 In scope are the 17 issues reported by the full-project CodeRabbit review,
 including the security and reliability gaps they expose, plus the approved
-copy and branding consistency pass. The JMeter `${__UUID(search_marker)}` report
-will be validated but not changed because it is already a valid built-in
-function. Broad product changes, new business features, and unrelated
+copy and branding consistency pass. The JMeter UUID finding is corrected to use
+the valid zero-argument `${__UUID()}` built-in in a per-iteration JSR223
+preprocessor; its `search_marker` variable is reused by the create and search
+requests. Broad product changes, new business features, and unrelated
 refactors are out of scope.
 
 ## Design
@@ -79,8 +80,9 @@ refactors are out of scope.
 ### 6. Performance assets and humanization
 
 - Make the JMeter README create a unique or empty result directory per run.
-- Keep the working JMeter UUID expression unless an actual run demonstrates a
-  defect; add an asset-level regression check for the intended behavior.
+- Use JMeter's zero-argument `${__UUID()}` function in a per-iteration marker
+  initializer, then reuse `${search_marker}` for the created ticket and filtered
+  search; add an asset-level regression check for this data flow.
 - Use **Northstar Internal Services** as the user-facing product name and
   **request** / **Business impact** as the user-facing vocabulary. Preserve
   `tickets` and `priority` in API/database contracts for compatibility, and
@@ -110,8 +112,8 @@ refactors are out of scope.
    and UI suites.
 4. Validate Alembic upgrade behavior on SQLite and a MySQL-compatible test
    configuration where available.
-5. Re-run the full CodeRabbit review and adjudicate only the known JMeter
-   false-positive if it remains.
+5. Re-run the full CodeRabbit review and verify the corrected JMeter UUID
+   function and per-iteration marker data flow if it reappears.
 
 ## Files expected to change
 
@@ -124,4 +126,3 @@ refactors are out of scope.
   `app/database.py`, plus Alembic migration files.
 - Tests/assets/docs: relevant files under `tests/`, `postman/`, `performance/`,
   `docs/`, and `README.md`.
-

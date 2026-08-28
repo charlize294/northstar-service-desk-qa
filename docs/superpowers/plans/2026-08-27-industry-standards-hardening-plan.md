@@ -18,7 +18,7 @@
 - Duplicate normalized emails raise a domain conflict and produce HTTP 409 in the API.
 - Memory-cache expiry matches Redis TTL behavior; demo reset deletion and reseeding commit as one transaction.
 - SQLite Kubernetes demo runs one replica; scaling requires shared storage/database and a distributed event bus.
-- The JMeter ${__UUID(search_marker)} expression remains unchanged unless an actual run proves a defect.
+- JMeter uses the zero-argument ${__UUID()} function in a per-iteration marker initializer, with ${search_marker} reused by create and search requests.
 - User-facing branding is Northstar Internal Services; user-facing terms are request and Business impact. API/database fields tickets and priority stay compatible.
 
 ---
@@ -186,14 +186,14 @@ git commit -m "test: keep dynamic UI server socket bound"
 
 ### Task 8: Humanize and align templates, assets, and documentation
 
-**Files:** Modify all app/templates HTML files, docs/ui-design-system.md, README.md, docs/architecture.md, docs/demo-script.md, docs/test-strategy.md, docs/coverage-matrix.md, k8s/README.md, postman/README.md, performance/README.md, tests/api/test_web_pages.py, tests/assets/test_api_performance_assets.py, and tests/assets/test_recruiter_docs.py. Modify performance/qafusion-baseline.jmx only if an actual JMeter run proves the UUID expression defective.
+**Files:** Modify all app/templates HTML files, docs/ui-design-system.md, README.md, docs/architecture.md, docs/demo-script.md, docs/test-strategy.md, docs/coverage-matrix.md, k8s/README.md, postman/README.md, performance/README.md, tests/api/test_web_pages.py, tests/assets/test_api_performance_assets.py, and tests/assets/test_recruiter_docs.py. Modify performance/qafusion-baseline.jmx to use valid zero-argument UUID generation with a per-iteration search marker.
 
 **Interface:** User-visible copy uses Northstar Internal Services, request(s), Business impact, Requester, Owner, and Update request. Technical tickets/priority/QAFusion file and email namespaces remain only where needed for compatibility and are explained.
 
-- [ ] Add failing copy/asset tests for no data-ws-token or token query URL, authoritative design-system labels, Northstar/request headings, Northstar health text, unique JMeter result directories, and preservation of \${__UUID(search_marker)}.
+- [ ] Add failing copy/asset tests for no data-ws-token or token query URL, authoritative design-system labels, Northstar/request headings, Northstar health text, unique JMeter result directories, and valid per-iteration JMeter UUID marker data flow.
 - [ ] Run focused tests and confirm failure.
 - [ ] Remove QA-meta helper copy that does not help a user, use actionable labels such as Create a support request, Title, Description, Business impact, and Update request, and make the design-system document authoritative. Explain priority-to-Business-impact mapping in README/Postman.
-- [ ] Update performance instructions to create performance/results/run-$(Get-Date -Format yyyyMMdd-HHmmss) (or an equivalent unique directory on Unix) and write JTL and HTML beneath it. Do not change the JMeter UUID expression without a demonstrated run defect.
+- [ ] Update performance instructions to create performance/results/run-$(Get-Date -Format yyyyMMdd-HHmmss) (or an equivalent unique directory on Unix) and write JTL and HTML beneath it. Use JMeter's zero-argument ${__UUID()} function in a per-iteration marker initializer and reuse ${search_marker} for create/search correlation.
 - [ ] Run page/asset tests and commit.
 
 ~~~text
@@ -213,7 +213,7 @@ python -m pytest tests/api tests/contract tests/database tests/unit tests/websoc
 ~~~
 - [ ] Run the Playwright suite with the configured browser and inspect failures/screenshots rather than weakening assertions.
 - [ ] Build the wheel and Docker image when available; validate Alembic upgrade head on SQLite and run the optional MySQL migration test when MYSQL_TEST_DATABASE_URL is configured.
-- [ ] Re-run CodeRabbit from Ubuntu WSL on current HEAD without the unrelated no-merge-base base commit; adjudicate only the known JMeter false positive if it reappears.
+- [ ] Re-run CodeRabbit from Ubuntu WSL on current HEAD without the unrelated no-merge-base base commit; verify the corrected JMeter UUID and marker data flow if it reappears.
 - [ ] Record test commands/results, leave the branch unpushed, and provide the user a concise summary of fixes and environment-limited checks.
 
 ## Self-review checklist

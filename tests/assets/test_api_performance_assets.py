@@ -194,7 +194,11 @@ def test_jmeter_baseline_has_expected_load_model_flow_and_checks():
     assert "response_timeout" in defaults_xml
 
     jmx = (PERFORMANCE / "qafusion-baseline.jmx").read_text(encoding="utf-8")
-    assert "${__UUID(search_marker)}" in jmx
+    assert "${__UUID()}" in jmx
+    assert "${__UUID(search_marker)}" not in jmx
+    assert 'vars.put("search_marker", "${__UUID()}")' in jmx
+    assert '&quot;title&quot;:&quot;Load ${search_marker}&quot;' in jmx
+    assert '<stringProp name="Argument.value">${search_marker}</stringProp>' in jmx
 
 
 def test_performance_instructions_create_unique_result_directory_per_run():

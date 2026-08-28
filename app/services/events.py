@@ -59,4 +59,9 @@ class TicketEventManager:
         for websocket in stale:
             if websocket is None:
                 continue
-            await self.disconnect(websocket)
+            try:
+                await websocket.close(code=1013)
+            except Exception:
+                pass
+            finally:
+                await self.disconnect(websocket)

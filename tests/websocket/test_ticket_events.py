@@ -205,6 +205,7 @@ async def test_publish_sends_concurrently_and_disconnects_timed_out_clients():
             self.name = name
             self.blocks = blocks
             self.send_count = 0
+            self.close_codes = []
 
         async def accept(self):
             return None
@@ -216,6 +217,9 @@ async def test_publish_sends_concurrently_and_disconnects_timed_out_clients():
                 all_started.set()
             if self.blocks:
                 await never_complete.wait()
+
+        async def close(self, code=None):
+            self.close_codes.append(code)
 
     manager = TicketEventManager()
     slow_one = RecordingWebSocket("slow-one", blocks=True)
@@ -243,3 +247,41 @@ async def test_publish_sends_concurrently_and_disconnects_timed_out_clients():
     assert slow_one.send_count == 1
     assert slow_two.send_count == 1
     assert healthy.send_count == 2
+    assert slow_one.close_codes == [1013]
+    assert slow_two.close_codes == [1013]
+    assert healthy.close_codes == []
+
+
+@pytest.mark.asyncio
+async def test_publish_removes_client_when_stale_socket_close_fails():
+    class CloseFailingWebSocket:
+        def __init__(self):
+            self.send_count = 0
+            self.close_attempts = 0
+
+        async def accept(self):
+            return None
+
+        async def send_json(self, _payload):
+            self.send_count += 1
+            raise RuntimeError("send failed")
+
+        async def close(self, code=None):
+            self.close_attempts += 1
+            raise RuntimeError(f"close failed: {code}")
+
+    manager = TicketEventManager()
+    websocket = CloseFailingWebSocket()
+    await manager.connect(websocket)
+
+    await asyncio.wait_for(
+        manager.publish(TicketEvent.updated(1, "in_progress", "agent@qafusion.demo")),
+        timeout=0.5,
+    )
+    await asyncio.wait_for(
+        manager.publish(TicketEvent.updated(1, "resolved", "agent@qafusion.demo")),
+        timeout=0.5,
+    )
+
+    assert websocket.send_count == 1
+    assert websocket.close_attempts == 1

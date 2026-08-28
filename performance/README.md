@@ -10,7 +10,24 @@ This is a **local portfolio baseline**, not a capacity test, production load mod
 - A supported Java runtime; Java 17 is a sensible local default.
 - The Northstar Internal Services app running with its seeded fictional customer.
 
-From the repository root:
+On a fresh Windows clone, create the virtual environment and install the
+application plus test dependencies before using its Python executable:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e '.[test]'
+```
+
+On macOS/Linux, use the equivalent bootstrap before the commands below:
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -e '.[test]'
+```
+
+From the repository root, after that bootstrap:
 
 ```powershell
 Copy-Item .env.example .env

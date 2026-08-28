@@ -70,3 +70,53 @@ Implementation commit: `f3fa0a9 fix: correct JMeter UUID marker flow`.
 
 - JMeter is not installed in this workspace, so the `.jmx` was validated through XML parsing and asset assertions rather than an actual JMeter run.
 - Existing untracked `uv.lock` and generated `.pytest-*` directories were preserved unchanged.
+
+## GitHub PR review fix wave
+
+### Findings and files changed
+
+- `.gitignore`: no change. The reported defect is already addressed by the ordered rules `.env`, `.env.*`, and `!.env.example`; the existing CI/Kubernetes asset test covers this contract.
+- `app/services/events.py`: timed-out or otherwise stale sockets are closed with WebSocket code `1013`; cleanup remains guaranteed when `close()` itself raises.
+- `tests/websocket/test_ticket_events.py`: timeout clients now assert code `1013`, healthy clients remain connected, and close-failure cleanup is covered.
+- `performance/README.md`: added standalone Windows and macOS/Linux virtual-environment creation and dependency-install bootstrap steps before any `.venv` command.
+- `tests/conftest.py` and `tests/unit/test_live_server_cleanup.py`: extracted and deterministically tested listener teardown so the socket closes before reporting an alive server thread.
+
+### `.gitignore` verification
+
+```text
+git check-ignore --no-index -v .env .env.example .env.local
+.gitignore:9:.env    .env
+.gitignore:11:!.env.example    .env.example
+.gitignore:10:.env.*    .env.local
+```
+
+The existing `test_local_secret_configuration_requires_an_external_value` assertion also passed.
+
+### TDD evidence
+
+Event RED command:
+
+```text
+.venv\\Scripts\\python.exe -m pytest tests/websocket/test_ticket_events.py::test_publish_sends_concurrently_and_disconnects_timed_out_clients -q
+```
+
+Event RED output: `1 failed in 2.38s`; the new assertion showed `slow_one.close_codes == []` instead of `[1013]`.
+
+The deterministic cleanup test was first collected before `_shutdown_live_server` existed and produced the expected missing-helper import error (`ImportError: cannot import name '_shutdown_live_server'`). After the helper/control-flow implementation, its behavior passed with the GREEN run below.
+
+GREEN command:
+
+```text
+.venv\\Scripts\\python.exe -m pytest tests/websocket/test_ticket_events.py tests/unit/test_live_server_cleanup.py tests/assets/test_api_performance_assets.py tests/assets/test_recruiter_docs.py tests/assets/test_ci_k8s_assets.py -q --basetemp=.pytest-pr-review-wave
+```
+
+GREEN output: `42 passed in 9.51s`.
+
+Lint and diff checks:
+
+```text
+.venv\\Scripts\\ruff.exe check app/services/events.py tests/conftest.py tests/websocket/test_ticket_events.py tests/unit/test_live_server_cleanup.py
+All checks passed!
+git diff --check
+(no output; exit code 0)
+```

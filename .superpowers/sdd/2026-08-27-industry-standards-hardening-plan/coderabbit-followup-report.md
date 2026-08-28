@@ -311,7 +311,7 @@ Ruff passed for tests/conftest.py and tests/unit/test_live_server_cleanup.py: Al
 
 git diff --check: no output; exit code 0.
 
-Implementation commit: 84607a2 test: harden live-server shutdown cleanup.
+Implementation commit: this follow-up's `test: force bounded live-server shutdown` commit.
 
 ### Self-review and concerns
 

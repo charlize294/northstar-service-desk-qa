@@ -8,7 +8,7 @@
 **Primary stack:** Python, pytest + Playwright; FastAPI, OpenAPI, and WebSocket; SQL; Postman/Newman; JMeter; Docker, Redis, and MySQL; GitHub Actions, Allure, and Kubernetes; plus a Java Selenium / C# Playwright migration lab. Start with the [architecture](docs/architecture.md), then use the [quick evidence](#quick-evidence) and [coverage matrix](docs/coverage-matrix.md) to trace each claim to an executable asset.
 
 > [!NOTE]
-> All names, requests, credentials, defect examples, and data in this repository are fictional portfolio material. No employer, customer, or production data is included. QAFusion remains as a legacy technical namespace across configuration and automation assets; examples include file and package names, demo email addresses, session/cache/database/Render identifiers, and the configured health-service identifier. It is not a real organization or a second product.
+> All names, requests, credentials, defect examples, and data in this repository are fictional portfolio material. No employer, customer, or production data is included. Northstar Internal Services is the only product name. The legacy `QAFusion` namespace remains only where compatibility requires it: file and package names, demo email addresses, session/cache/database/Render identifiers, and technical asset names. It is not a real organization or a second product.
 
 ## Recruiter quick evidence
 
@@ -41,13 +41,13 @@ These screenshots show the fictional test target exercised by the Playwright and
 
 | Role | Sign-in | Capability |
 | --- | --- | --- |
-| Customer | `customer@qafusion.demo` / `Demo123!` | Create and view own tickets |
-| Agent | `agent@qafusion.demo` / `Demo123!` | Work assigned tickets and receive live update events |
-| Administrator | `admin@qafusion.demo` / `Demo123!` | Assign tickets and manage fictional users |
+| Customer | `customer@qafusion.demo` / `Demo123!` | Create and view own requests |
+| Agent | `agent@qafusion.demo` / `Demo123!` | Work assigned requests and receive live update events |
+| Administrator | `admin@qafusion.demo` / `Demo123!` | Assign requests and manage fictional users |
 
 These are deliberately public, non-secret demo credentials for a disposable local database. Reset only this fictional data with `python -m scripts.reset_demo --yes`; do not use this repository or its reset command against a shared or production database.
 
-The UI labels the API and database field `priority` as **Business impact**; the JSON contract keeps `priority` for compatibility with the executable tests and Postman collection. Each request page also derives a deterministic **Demo target** from its creation time: high adds 4 hours, medium 8 hours, and low 16 hours. Those fixed values make screenshots and assertions understandable; they are not an SLA, response-time promise, or operational metric. The Activity timeline reads persisted `AuditEvent` records for creation, assignment, and updates rather than generating a fictional history in the browser.
+Product copy uses **request**. The technical `ticket` namespace remains in routes, Python models, database tables, event names, and test/asset filenames to preserve the implemented API and storage contracts. Likewise, the JSON and database field `priority` maps directly to **Business impact** in the Northstar UI: low, medium, and high are the same values, not separate fields. Each request page also derives a deterministic **Demo target** from its creation time: high adds 4 hours, medium 8 hours, and low 16 hours. Those fixed values make screenshots and assertions understandable; they are not an SLA, response-time promise, or operational metric. The Activity timeline reads persisted `AuditEvent` records for creation, assignment, and updates rather than generating a fictional history in the browser.
 
 ## Quickstart
 
@@ -57,11 +57,14 @@ Prerequisite: Python 3.12. From the repository root in PowerShell:
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -e '.[test]'
+Copy-Item .env.example .env
+$secret = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
+(Get-Content .env) -replace '^SECRET_KEY=.*$', "SECRET_KEY=$secret" | Set-Content .env
 .\.venv\Scripts\python.exe -m scripts.reset_demo --yes
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000/` for the UI, `http://127.0.0.1:8000/docs` for OpenAPI, and `http://127.0.0.1:8000/api/health` for health. The local default is SQLite with an in-process cache fallback; set `REDIS_URL` only when testing Redis explicitly.
+The `.env` copy is required on a fresh clone because `SECRET_KEY` has no insecure default. The command above replaces the example placeholder with a random local key; never commit `.env` or reuse this key in a shared environment. On macOS/Linux, use `.venv/bin/python`, `cp .env.example .env`, and the equivalent shell assignment. Open `http://127.0.0.1:8000/` for the UI, `http://127.0.0.1:8000/docs` for OpenAPI, and `http://127.0.0.1:8000/api/health` for health. The local default is SQLite with an in-process cache fallback; set `REDIS_URL` only when testing Redis explicitly.
 
 ### Tests and browser evidence
 
@@ -71,7 +74,8 @@ In a second terminal, run non-UI tests:
 .\.venv\Scripts\python.exe -m pytest tests/unit tests/assets tests/api tests/contract tests/websocket tests/database
 ```
 
-Install Chromium in the project-local cache (rather than a global cache), then run UI tests:
+Install Chromium in the project-local cache (rather than a global cache), then run the
+[UI Playwright suite](tests/ui_playwright/):
 
 ```powershell
 $env:PLAYWRIGHT_BROWSERS_PATH = (Join-Path (Get-Location) ".playwright-browsers")
@@ -83,25 +87,30 @@ Playwright’s [browser-installation guidance](https://playwright.dev/python/doc
 
 ### API, performance, and containers
 
-With the local server running, use the supported REST collection:
+With the local server running, use the supported
+[REST collection](postman/QAFusion.postman_collection.json) with the
+[local Postman environment](postman/local.postman_environment.json):
 
 ```powershell
 npx --yes newman@6 run postman/QAFusion.postman_collection.json -e postman/local.postman_environment.json --reporters cli
 ```
 
-Newman 6 does **not** execute WebSocket requests; use the separate [`postman/QAFusion.websocket.postman_collection.json`](postman/QAFusion.websocket.postman_collection.json) in Postman desktop as documented in [`postman/README.md`](postman/README.md). For the local-only JMeter baseline, follow [`performance/README.md`](performance/README.md) and run the existing plan, for example:
+Newman 6 does **not** execute WebSocket requests; use the separate [`postman/QAFusion.websocket.postman_collection.json`](postman/QAFusion.websocket.postman_collection.json) in Postman desktop as documented in [`postman/README.md`](postman/README.md). For the local-only JMeter baseline, follow [`performance/README.md`](performance/README.md) and run the [existing plan](performance/qafusion-baseline.jmx), for example:
 
 ```powershell
-jmeter.bat -n -t performance/qafusion-baseline.jmx -Jprotocol=http -Jhost=127.0.0.1 -Jport=8000 -l performance/results/run-001/qafusion.jtl -e -o performance/results/run-001/html
+$runTimestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$runDirectory = "performance/results/run-$runTimestamp"
+New-Item -ItemType Directory -Path $runDirectory | Out-Null
+jmeter.bat -n -t performance/qafusion-baseline.jmx -Jprotocol=http -Jhost=127.0.0.1 -Jport=8000 -l "$runDirectory/qafusion.jtl" -e -o "$runDirectory/html"
 ```
 
 JMeter and Java are external prerequisites; this is a light local baseline, not a capacity claim. [`docker-compose.yml`](docker-compose.yml) starts the app with Redis and MySQL for local integration exploration:
 
 ```powershell
-docker compose up --build
+docker compose --env-file .env up --build
 ```
 
-Docker is not required for the SQLite quickstart. Its Compose defaults are local-only and must not be treated as production credentials.
+Compose requires the `SECRET_KEY` supplied by the fresh-clone `.env` setup above and stops with an actionable error when it is absent. Docker is not required for the SQLite quickstart. Its other Compose defaults are local-only and must not be treated as production credentials.
 
 ## CI and reports
 

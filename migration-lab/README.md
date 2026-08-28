@@ -4,7 +4,7 @@ This compact lab proves the same agent sign-in acceptance behavior in a legacy J
 
 ## Shared acceptance criteria
 
-Both tests open `/login`, sign in as `agent@qafusion.demo` with `Demo123!`, reach `/dashboard`, see the **Ticket queue** heading, and verify the signed-in identity **Agent Demo**. Override the target or demo credentials without editing either sample:
+Both tests open `/login`, sign in as `agent@qafusion.demo` with `Demo123!`, reach `/dashboard`, see the **Service queue** heading, and verify the signed-in identity **Agent Demo**. Override the target or demo credentials without editing either sample:
 
 ```powershell
 $env:QAFUSION_BASE_URL = "http://127.0.0.1:8000"

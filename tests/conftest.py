@@ -1,20 +1,19 @@
-import socket
-import threading
-import time
+import os
 from collections.abc import Generator
-from urllib.request import urlopen
 
 import pytest
-import uvicorn
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from starlette.testclient import TestClient
 
+os.environ.setdefault("SECRET_KEY", "t" * 32)
+
 from app.config import Settings
 from app.main import create_app
 from app.models import Base, Ticket, User
 from app.services.seed import seed_demo_data
+from tests.support.live_server_process import running_live_server
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -35,6 +34,7 @@ def session_factory():
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     with factory() as session:
         seed_demo_data(session)
+        session.commit()
     return factory
 
 
@@ -42,7 +42,7 @@ def session_factory():
 def client(session_factory) -> Generator[TestClient, None, None]:
     settings = Settings(
         app_env="test",
-        secret_key="test-secret-key",
+        secret_key="t" * 32,
         database_url="sqlite://",
         demo_data_reset_on_start=False,
     )
@@ -101,43 +101,8 @@ def seeded_ticket(session_factory) -> Ticket:
         return session.scalar(select(Ticket).order_by(Ticket.id))
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def live_server_url(tmp_path_factory) -> Generator[str, None, None]:
     database_path = tmp_path_factory.mktemp("qafusion-ui") / "ui-tests.db"
-    engine = create_engine(
-        f"sqlite:///{database_path.as_posix()}",
-        connect_args={"check_same_thread": False},
-    )
-    Base.metadata.create_all(engine)
-    factory = sessionmaker(bind=engine, expire_on_commit=False)
-    with factory() as session:
-        seed_demo_data(session)
-    settings = Settings(
-        app_env="test",
-        secret_key="ui-test-secret",
-        database_url=f"sqlite:///{database_path.as_posix()}",
-        demo_data_reset_on_start=False,
-    )
-    application = create_app(settings=settings, session_factory=factory)
-    with socket.socket() as port_socket:
-        port_socket.bind(("127.0.0.1", 0))
-        port = port_socket.getsockname()[1]
-    server = uvicorn.Server(
-        uvicorn.Config(application, host="127.0.0.1", port=port, log_level="warning")
-    )
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    url = f"http://127.0.0.1:{port}"
-    for _ in range(40):
-        try:
-            with urlopen(f"{url}/api/health", timeout=1) as response:
-                if response.status == 200:
-                    break
-        except OSError:
-            time.sleep(0.1)
-    else:
-        server.should_exit = True
-        raise RuntimeError("UI test server did not become ready")
-    yield url
-    server.should_exit = True
-    thread.join(timeout=5)
+    with running_live_server(database_path) as url:
+        yield url

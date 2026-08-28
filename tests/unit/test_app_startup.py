@@ -5,23 +5,27 @@ from app.config import Settings
 
 
 def test_startup_resets_demo_data_when_configured(monkeypatch, session_factory) -> None:
-    seed_actions: list[str] = []
+    startup_actions: list[str] = []
     monkeypatch.setattr(main_module, "SessionFactory", session_factory)
-    monkeypatch.setattr(main_module, "create_schema", lambda: None)
+    monkeypatch.setattr(
+        main_module,
+        "create_schema",
+        lambda: startup_actions.append("migrate"),
+    )
     monkeypatch.setattr(
         main_module,
         "seed_demo_data",
-        lambda _session: seed_actions.append("seed"),
+        lambda _session: startup_actions.append("seed"),
     )
     monkeypatch.setattr(
         main_module,
         "reset_demo_data",
-        lambda _session: seed_actions.append("reset"),
+        lambda _session: startup_actions.append("reset"),
         raising=False,
     )
     settings = Settings(
         app_env="demo",
-        secret_key="test-secret",
+        secret_key="t" * 32,
         database_url="sqlite://",
         demo_data_reset_on_start=True,
     )
@@ -29,4 +33,4 @@ def test_startup_resets_demo_data_when_configured(monkeypatch, session_factory) 
     with TestClient(main_module.create_app(settings=settings)):
         pass
 
-    assert seed_actions == ["reset"]
+    assert startup_actions == ["migrate", "reset"]

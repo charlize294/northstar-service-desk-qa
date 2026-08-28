@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/name: qafusion-service-desk
     app.kubernetes.io/part-of: qafusion-demo
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: qafusion-service-desk
@@ -47,6 +47,11 @@ spec:
                 configMapKeyRef:
                   name: qafusion-service-desk-config
                   key: DEMO_DATA_RESET_ON_START
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: qafusion-service-desk-secrets
+                  key: SECRET_KEY
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

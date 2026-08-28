@@ -1,1 +1,1 @@
-"""Domain services for QAFusion."""
+"""Domain services for Northstar Internal Services."""

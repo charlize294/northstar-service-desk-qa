@@ -24,7 +24,7 @@ class LoginSmokeTest {
     private static final By PASSWORD = By.cssSelector("input#password[name='password']");
 
     @Test
-    void agent_can_sign_in_to_the_ticket_queue() {
+    void agent_can_sign_in_to_the_service_queue() {
         ChromeOptions options = new ChromeOptions();
         if (isHeadless()) {
             options.addArguments("--headless=new");
@@ -43,7 +43,7 @@ class LoginSmokeTest {
                     By.cssSelector("button[type='submit']"))).click();
 
             wait.until(ExpectedConditions.urlToBe(BASE_URL + "/dashboard"));
-            assertEquals("Ticket queue", wait.until(ExpectedConditions.visibilityOfElementLocated(
+            assertEquals("Service queue", wait.until(ExpectedConditions.visibilityOfElementLocated(
                     By.cssSelector("main h1"))).getText());
             assertEquals("Agent Demo", wait.until(ExpectedConditions.visibilityOfElementLocated(
                     By.cssSelector(".user-identity strong"))).getText());

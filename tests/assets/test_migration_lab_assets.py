@@ -42,7 +42,7 @@ def test_migration_lab_login_smokes_share_acceptance_contract_without_sleeping()
         assert "agent@qafusion.demo" in source
         assert "Demo123!" in source
         assert "/dashboard" in source
-        assert "Ticket queue" in source
+        assert "Service queue" in source
         assert "Agent Demo" in source
         assert "Thread.Sleep" not in source
         assert "Task.Delay" not in source

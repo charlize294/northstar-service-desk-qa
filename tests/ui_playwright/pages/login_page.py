@@ -8,7 +8,9 @@ class LoginPage:
 
     def open(self) -> None:
         self.page.goto(f"{self.base_url}/login")
-        expect(self.page.get_by_role("heading", name="Sign in to the service desk")).to_be_visible()
+        expect(
+            self.page.get_by_role("heading", name="Sign in to Northstar Internal Services")
+        ).to_be_visible()
 
     def sign_in(self, email: str, password: str = "Demo123!") -> None:
         self.page.get_by_label("Email address").fill(email)

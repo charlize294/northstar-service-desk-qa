@@ -1,9 +1,18 @@
+from urllib.request import urlopen
+
 import pytest
 from playwright.sync_api import expect
 
 from tests.ui_playwright.pages.dashboard_page import DashboardPage
 from tests.ui_playwright.pages.login_page import LoginPage
 from tests.ui_playwright.pages.ticket_page import TicketPage
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("iteration", range(3))
+def test_live_server_health_smoke(live_server_url, iteration):
+    with urlopen(f"{live_server_url}/api/health", timeout=2) as response:
+        assert response.status == 200
 
 pytestmark = pytest.mark.ui
 

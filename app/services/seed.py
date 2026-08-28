@@ -156,36 +156,35 @@ def seed_demo_data(session: Session) -> None:
                         detail=detail,
                     )
                 )
-    session.commit()
 
 
 def reset_demo_data(session: Session) -> None:
     """Replace only records owned by the known fictional demo identities."""
 
-    demo_user_ids = list(
-        session.scalars(select(User.id).where(User.email.in_(DEMO_EMAILS))).all()
-    )
-    if demo_user_ids:
-        demo_ticket_ids = list(
-            session.scalars(
-                select(Ticket.id).where(Ticket.customer_id.in_(demo_user_ids))
-            ).all()
+    with session.begin():
+        demo_user_ids = list(
+            session.scalars(select(User.id).where(User.email.in_(DEMO_EMAILS))).all()
         )
-        audit_scope = AuditEvent.actor_id.in_(demo_user_ids)
-        if demo_ticket_ids:
-            audit_scope = or_(
-                audit_scope,
-                AuditEvent.ticket_id.in_(demo_ticket_ids),
+        if demo_user_ids:
+            demo_ticket_ids = list(
+                session.scalars(
+                    select(Ticket.id).where(Ticket.customer_id.in_(demo_user_ids))
+                ).all()
             )
-        session.execute(delete(AuditEvent).where(audit_scope))
-        if demo_ticket_ids:
-            session.execute(delete(Ticket).where(Ticket.id.in_(demo_ticket_ids)))
-        session.execute(
-            update(Ticket)
-            .where(Ticket.assignee_id.in_(demo_user_ids))
-            .values(assignee_id=None)
-        )
-        session.execute(delete(User).where(User.id.in_(demo_user_ids)))
-        session.commit()
+            audit_scope = AuditEvent.actor_id.in_(demo_user_ids)
+            if demo_ticket_ids:
+                audit_scope = or_(
+                    audit_scope,
+                    AuditEvent.ticket_id.in_(demo_ticket_ids),
+                )
+            session.execute(delete(AuditEvent).where(audit_scope))
+            if demo_ticket_ids:
+                session.execute(delete(Ticket).where(Ticket.id.in_(demo_ticket_ids)))
+            session.execute(
+                update(Ticket)
+                .where(Ticket.assignee_id.in_(demo_user_ids))
+                .values(assignee_id=None)
+            )
+            session.execute(delete(User).where(User.id.in_(demo_user_ids)))
 
-    seed_demo_data(session)
+        seed_demo_data(session)

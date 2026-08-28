@@ -1,6 +1,8 @@
 import re
-import struct
 from pathlib import Path
+
+import pytest
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
@@ -15,10 +17,38 @@ EXPECTED_SCREENSHOT_DIMENSIONS = {
     "docs/images/request-detail-desktop.png": (1265, 712),
     "docs/images/request-detail-mobile.png": (375, 812),
 }
+RENDER_DEPLOYMENT_URL = re.compile(
+    r"https?://(?!<render-service>)[^/\s]+\.onrender\.com",
+    flags=re.IGNORECASE,
+)
 
 
 def _read(relative_path: str) -> str:
     return (ROOT / relative_path).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "url",
+    (
+        "http://real-service.onrender.com",
+        "HTTP://real-service.onrender.com",
+        "HTTPS://real-service.onrender.com",
+        "HtTpS://Real-Service.OnRender.Com",
+    ),
+)
+def test_render_deployment_url_guard_recognizes_real_service_urls(url: str):
+    assert RENDER_DEPLOYMENT_URL.search(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    (
+        "https://<render-service>.onrender.com/",
+        "HTTP://<render-service>.ONRENDER.COM/",
+    ),
+)
+def test_render_deployment_url_guard_allows_documented_placeholder(url: str):
+    assert not RENDER_DEPLOYMENT_URL.search(url)
 
 
 def test_recruiter_readme_leads_with_scope_evidence_and_safe_demo_guidance():
@@ -36,12 +66,10 @@ def test_recruiter_readme_leads_with_scope_evidence_and_safe_demo_guidance():
     assert "https://<render-service>.onrender.com/" in readme
     assert "https://<render-service>.onrender.com/docs" in readme
     assert "https://<render-service>.onrender.com/api/health" in readme
-    assert not re.search(r"https://(?!<render-service>)[^/\s]+\.onrender\.com", readme)
+    assert not RENDER_DEPLOYMENT_URL.search(readme)
     assert "fictional" in readme.lower()
-    assert (
-        "qafusion remains as a legacy technical namespace across configuration "
-        "and automation assets"
-    ) in readme.lower()
+    assert "northstar internal services is the only product name" in readme.lower()
+    assert "legacy `qafusion` namespace remains only" in readme.lower()
     assert "`qafusion` remains only" not in readme.lower()
     assert "charlizepaw" in readme
     assert "https://www.linkedin.com/in/charlizepaw/" in readme
@@ -64,6 +92,60 @@ def test_recruiter_docs_map_northstar_product_behavior_to_executable_evidence():
         "tests/ui_playwright/test_mobile_smoke.py",
     ):
         assert phrase in coverage
+
+
+def test_product_and_design_docs_authorize_northstar_request_language():
+    design_system = _read("docs/ui-design-system.md")
+    for phrase in (
+        "# Northstar Internal Services UI Design System",
+        "Create a support request",
+        "Title",
+        "Description",
+        "Business impact",
+        "Requester",
+        "Owner",
+        "Update request",
+    ):
+        assert phrase in design_system
+
+    assert "Brand: `QAFusion`" not in design_system
+    assert "Ticket queue" not in design_system
+    assert "Create a support ticket" not in design_system
+
+
+def test_recruiter_docs_explain_technical_ticket_priority_and_qafusion_namespaces():
+    readme = _read("README.md").lower()
+    postman = _read("postman/README.md").lower()
+
+    assert "technical `ticket` namespace" in readme
+    assert "product copy uses **request**" in readme
+    assert "`priority` maps directly to **business impact**" in readme
+    assert "legacy `qafusion` namespace" in readme
+    assert "`priority` maps directly to **business impact**" in postman
+
+    for relative_path in (
+        "docs/architecture.md",
+        "docs/demo-script.md",
+        "docs/test-strategy.md",
+        "docs/coverage-matrix.md",
+        "k8s/README.md",
+        "performance/README.md",
+    ):
+        content = _read(relative_path)
+        assert "Northstar Internal Services" in content
+
+
+def test_fresh_clone_guides_configure_the_required_secret_key():
+    readme = _read("README.md")
+    postman = _read("postman/README.md")
+    performance = _read("performance/README.md")
+
+    for guide in (readme, postman, performance):
+        assert "SECRET_KEY" in guide
+        assert ".env.example" in guide
+
+    assert "Copy-Item .env.example .env" in readme
+    assert "docker compose --env-file .env up --build" in readme
 
 
 def test_recruiter_docs_cover_required_portfolio_stories():
@@ -92,7 +174,11 @@ def test_recruiter_docs_reference_existing_local_assets_and_are_not_placeholder_
                 f"Broken local link in {document.relative_to(ROOT)}: {target}"
             )
 
-    readme = _read("README.md")
+    readme_path = ROOT / "README.md"
+    readme = readme_path.read_text(encoding="utf-8")
+    linked_targets = {
+        (readme_path.parent / target).resolve() for target in local_links.findall(readme)
+    }
     for path in (
         "postman/QAFusion.postman_collection.json",
         "postman/local.postman_environment.json",
@@ -101,8 +187,9 @@ def test_recruiter_docs_reference_existing_local_assets_and_are_not_placeholder_
         ".github/workflows/ci.yml",
         "tests/ui_playwright",
     ):
-        assert (ROOT / path).exists()
-        assert path in readme
+        required_path = (ROOT / path).resolve()
+        assert required_path.exists()
+        assert required_path in linked_targets, f"README must link to {path}"
 
 
 def test_readme_links_public_allure_report_and_committed_portfolio_screenshots():
@@ -119,11 +206,14 @@ def test_readme_links_public_allure_report_and_committed_portfolio_screenshots()
 
 def test_portfolio_screenshots_are_valid_pngs_with_expected_dimensions():
     for relative_path, expected_dimensions in EXPECTED_SCREENSHOT_DIMENSIONS.items():
-        image_bytes = (ROOT / relative_path).read_bytes()
+        screenshot = ROOT / relative_path
+        with Image.open(screenshot) as image:
+            image.verify()
 
-        assert image_bytes[:8] == b"\x89PNG\r\n\x1a\n"
-        assert image_bytes[12:16] == b"IHDR"
-        assert struct.unpack(">II", image_bytes[16:24]) == expected_dimensions
+        with Image.open(screenshot) as image:
+            image.load()
+            assert image.format == "PNG"
+            assert image.size == expected_dimensions
 
 
 def test_readme_describes_playwright_and_allure_outputs_as_separate_ci_artifacts():

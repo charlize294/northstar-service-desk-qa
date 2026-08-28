@@ -8,7 +8,7 @@ services:
       - "8000:8000"
     environment:
       APP_ENV: docker
-      SECRET_KEY: ${SECRET_KEY:-local-compose-only-change-before-sharing}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY before starting Compose}
       DATABASE_URL: ${DATABASE_URL:-mysql+pymysql://qafusion:qafusion-local-only@db:3306/qafusion}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       DEMO_DATA_RESET_ON_START: ${DEMO_DATA_RESET_ON_START:-true}

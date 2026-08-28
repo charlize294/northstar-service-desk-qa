@@ -1,17 +1,20 @@
 # Northstar Internal Services Postman and Newman suite
 
-This suite exercises the fictional Northstar Internal Services API locally as a single stateful flow. It uses only the fictional `@qafusion.demo` users and the documented demo password. `QAFusion` is retained in asset file names, the environment label, and the configured health-service identifier so the executable paths and assertions match the application; it is not an employer or customer name. No production secret belongs in either JSON file.
+This suite exercises the fictional Northstar Internal Services API locally as a single stateful flow. It uses only the fictional `@qafusion.demo` users and the documented demo password. `QAFusion` is retained in asset file names and the environment label as a technical namespace; the health-service identifier is Northstar Internal Services. It is not an employer or customer name. No production secret belongs in either JSON file.
 
 ## Start the API
 
 From the repository root, initialize/reset the targeted demo records and start the app:
 
 ```powershell
+Copy-Item .env.example .env
+$secret = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
+(Get-Content .env) -replace '^SECRET_KEY=.*$', "SECRET_KEY=$secret" | Set-Content .env
 .\.venv\Scripts\python.exe -m scripts.reset_demo --yes
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-On macOS/Linux, use `.venv/bin/python` in the same commands. If another local port is used, override `baseUrl` in Postman or with Newman's `--env-var baseUrl=http://127.0.0.1:PORT`.
+On a fresh clone, copying `.env.example` and replacing its `SECRET_KEY` placeholder is required before reset or startup; keep `.env` local and never export that key with Postman assets. On macOS/Linux, use `.venv/bin/python`, `cp .env.example .env`, and the equivalent shell assignment. If another local port is used, override `baseUrl` in Postman or with Newman's `--env-var baseUrl=http://127.0.0.1:PORT`.
 
 ## Run the REST suite
 
@@ -26,7 +29,7 @@ Import `QAFusion.postman_collection.json` and `local.postman_environment.json`, 
 
 The create request sends the valid service area `workplace_technology`; the final list request applies the same service area and verifies every returned record matches it. The scripts chain `customerToken`, `agentToken`, `adminToken`, `agentId`, and `ticketId`. The Northstar API permits only an administrator to assign a request, while the agent is authorized to update its status, so the suite exercises both boundaries. Ticket titles receive a per-run search marker, which prevents assertions from selecting an older request. Every response checks the expected status, relevant body/schema fields, and a response-time threshold.
 
-The JSON contract continues to call the low/medium/high field `priority`; the Northstar UI labels those same values **Business impact**. This is a naming translation, not a second field. The UI's separate 4/8/16-hour Demo target is deterministic portfolio data and not an SLA; the REST collection does not present it as a service promise.
+The JSON contract continues to call the low/medium/high field `priority`; `priority` maps directly to **Business impact** in the Northstar UI. This is a naming translation, not a second field. Collection item names and variables such as `ticketId` retain the technical `ticket` namespace because they exercise the existing API contract; users create and update requests. The UI's separate 4/8/16-hour Demo target is deterministic portfolio data and not an SLA; the REST collection does not present it as a service promise.
 
 Run without a global Newman installation:
 
@@ -51,11 +54,12 @@ Newman 6 does not execute WebSocket requests. The REST runner therefore contains
 To observe the real subscription in Postman desktop:
 
 1. With the local environment selected, run the REST collection in order through **Agent authentication**. This includes **Customer authentication** and **Create customer ticket**, so a freshly imported environment receives both `ticketId` and `agentToken` before the update.
-2. Choose **New > WebSocket** and enter `ws://127.0.0.1:8000/ws/tickets?token={{agentToken}}`. The separate collection stores the same URL template for copying/versioning; v2.1 imports may display it as an HTTP request because the portable collection schema has no WebSocket request type.
-3. Connect. No initial message is expected.
-4. Run **Update ticket status** in the REST collection. On the fresh path above, leave its default `in_progress` body unchanged; when deliberately testing another valid update, note the value sent.
-5. Confirm the message has `event` set to `ticket.updated`, `ticket_id` equal to the captured collection value, `updated_by` set to `agent@qafusion.demo`, and an `occurred_at` timestamp. Its status matches the value sent; the default fresh path is `in_progress`.
-6. Disconnect. An invalid token should be closed by the server with code `4401`.
+2. In a browser, sign in as the demo agent at the selected environment's `baseUrl` with `/login` appended. In the browser developer tools, open the cookies for that same `baseUrl` host and port, copy the `qafusion_session` value, and save it as `sessionCookie` in the selected Postman environment. Treat this short-lived value as a secret and do not export it.
+3. Choose **New > WebSocket**. Start with the selected environment's `baseUrl`, change only its scheme from `http` to `ws` (for example, `http://HOST:PORT` becomes `ws://HOST:PORT`), and append `/ws/tickets`. Add `Cookie: qafusion_session={{sessionCookie}}` and `Origin: {{baseUrl}}` before connecting. The separate collection stores the URL template as `{{wsBaseUrl}}/ws/tickets`; set `wsBaseUrl` to the same host and port as `baseUrl`, with the scheme changed from `http` to `ws`, before copying/versioning. This explicit pairing keeps WebSocket checks aligned when `baseUrl` is overridden. v2.1 imports may display it as an HTTP request because the portable collection schema has no WebSocket request type.
+4. Connect. No initial message is expected.
+5. Run **Update ticket status** in the REST collection. On the fresh path above, leave its default `in_progress` body unchanged; when deliberately testing another valid update, note the value sent.
+6. Confirm the message has `event` set to `ticket.updated`, `ticket_id` equal to the captured collection value, `updated_by` set to `agent@qafusion.demo`, and an `occurred_at` timestamp. Its status matches the value sent; the default fresh path is `in_progress`.
+7. Disconnect. A missing or invalid session cookie is closed with code `4401`; a missing or mismatched Origin is closed with code `4403`.
 
 This is a manual WebSocket check, not Newman execution.
 

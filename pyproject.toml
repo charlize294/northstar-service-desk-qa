@@ -9,6 +9,7 @@ description = "A recruiter-ready service desk and quality engineering portfolio"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+  "alembic>=1.16,<2",
   "email-validator>=2.3,<3",
   "fastapi>=0.116,<1",
   "httpx>=0.28,<1",
@@ -26,6 +27,7 @@ test = [
   "allure-pytest>=2.15,<3",
   "beautifulsoup4>=4.13,<5",
   "jsonschema>=4.25,<5",
+  "pillow>=11,<13",
   "playwright>=1.54,<2",
   "pytest>=8.4,<10",
   "pytest-asyncio>=1.1,<2",
@@ -37,10 +39,11 @@ test = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["app*"]
+include = ["app*", "migrations*"]
 
 [tool.setuptools.package-data]
 app = ["static/*", "templates/*"]
+migrations = ["script.py.mako"]
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers -p no:cacheprovider --output=test-results/playwright --screenshot=only-on-failure --video=retain-on-failure --tracing=retain-on-failure"

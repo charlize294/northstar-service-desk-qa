@@ -1,0 +1,1 @@
+"""Northstar database schema revisions."""

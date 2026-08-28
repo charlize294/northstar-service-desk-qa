@@ -10,14 +10,16 @@
       "name": "Ticket event subscription",
       "request": {
         "method": "GET",
-        "header": [],
+        "header": [
+          {"key": "Cookie", "value": "qafusion_session={{sessionCookie}}", "type": "text"},
+          {"key": "Origin", "value": "{{baseUrl}}", "type": "text"}
+        ],
         "url": {
-          "raw": "{{wsBaseUrl}}/ws/tickets?token={{agentToken}}",
+          "raw": "{{wsBaseUrl}}/ws/tickets",
           "host": ["{{wsBaseUrl}}"],
-          "path": ["ws", "tickets"],
-          "query": [{"key": "token", "value": "{{agentToken}}"}]
+          "path": ["ws", "tickets"]
         },
-        "description": "Postman desktop WebSocket URL template: ws://127.0.0.1:8000/ws/tickets?token={{agentToken}}. Select the QAFusion local demo environment after running Agent authentication in the REST collection. If import displays this as an HTTP request, create New > WebSocket in Postman and paste the URL template; this collection remains a portable, versioned reference because Postman collection v2.1 has no portable WebSocket request type."
+        "description": "Postman desktop WebSocket URL template: ws://127.0.0.1:8000/ws/tickets. Copy qafusion_session from a browser login into sessionCookie, then send it with the Cookie header and the matching Origin header. If import displays this as an HTTP request, create New > WebSocket in Postman and copy the URL and headers; this collection remains a portable, versioned reference because Postman collection v2.1 has no portable WebSocket request type."
       },
       "response": []
     }

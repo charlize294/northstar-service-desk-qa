@@ -1,1 +1,1 @@
-"""Operational scripts for QAFusion."""
+"""Operational scripts for Northstar Internal Services."""

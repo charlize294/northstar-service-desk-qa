@@ -18,7 +18,7 @@ class DashboardPage:
 
     def open_new_request(self) -> None:
         self.page.get_by_role("main").get_by_role(
-            "link", name="New request", exact=True
+            "link", name="Create request", exact=True
         ).click()
 
     def create_request(
@@ -29,11 +29,11 @@ class DashboardPage:
         business_impact: str,
     ) -> None:
         self.open_new_request()
-        self.page.get_by_label("Request summary").fill(summary)
-        self.page.get_by_label("What do you need help with?").fill(help_needed)
+        self.page.get_by_label("Title").fill(summary)
+        self.page.get_by_label("Description").fill(help_needed)
         self.page.get_by_label("Service area").select_option(service_area)
         self.page.get_by_label("Business impact").select_option(business_impact)
-        self.page.get_by_role("button", name="Submit request", exact=True).click()
+        self.page.get_by_role("button", name="Create request", exact=True).click()
         expect(self.page.get_by_role("heading", name=summary, exact=True)).to_be_visible()
 
     def filter_by_service_area(self, service_area: str) -> None:

@@ -115,6 +115,7 @@ def test_github_actions_covers_quality_api_ui_reports_and_optional_migration_lab
     assert all("python -m pytest" in command for command in pytest_commands)
 
     newman_steps = jobs["newman"]["steps"]
+    assert len(jobs["newman"]["env"]["SECRET_KEY"]) >= 32
     newman_commands = "\n".join(step.get("run", "") for step in newman_steps)
     assert "QAFusion.postman_collection.json" in newman_commands
     assert "QAFusion.websocket.postman_collection.json" not in newman_commands
@@ -182,7 +183,7 @@ def test_kubernetes_manifests_are_non_production_and_hardened():
     )
 
     assert deployment["kind"] == "Deployment"
-    assert deployment["spec"]["replicas"] >= 1
+    assert deployment["spec"]["replicas"] == 1
     pod_spec = deployment["spec"]["template"]["spec"]
     assert pod_spec["securityContext"]["runAsNonRoot"] is True
     container = pod_spec["containers"][0]
@@ -198,6 +199,11 @@ def test_kubernetes_manifests_are_non_production_and_hardened():
         == config_map["metadata"]["name"]
         for entry in container["env"]
     )
+    secret_key = next(entry for entry in container["env"] if entry["name"] == "SECRET_KEY")
+    assert secret_key["valueFrom"]["secretKeyRef"] == {
+        "name": "qafusion-service-desk-secrets",
+        "key": "SECRET_KEY",
+    }
 
     assert service["kind"] == "Service"
     assert service["spec"]["ports"][0]["port"] == 80
@@ -218,3 +224,15 @@ def test_kubernetes_readme_documents_placeholder_and_validation_limits():
         "validation",
     ):
         assert phrase in readme
+
+
+def test_local_secret_configuration_requires_an_external_value():
+    gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    compose = _yaml(ROOT / "docker-compose.yml")
+
+    assert {".env", ".env.*", "!.env.example"} <= set(gitignore)
+    assert (ROOT / ".env.example").read_text(encoding="utf-8").count("SECRET_KEY=") == 1
+    assert (
+        compose["services"]["app"]["environment"]["SECRET_KEY"]
+        == "${SECRET_KEY:?Set SECRET_KEY before starting Compose}"
+    )

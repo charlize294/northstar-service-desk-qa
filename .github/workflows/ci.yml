@@ -104,6 +104,9 @@ jobs:
 
   newman:
     runs-on: ubuntu-latest
+    env:
+      # Newman exercises the disposable local demo only; production secrets stay in platform secret stores.
+      SECRET_KEY: ci-only-test-secret-northstar-32-characters
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

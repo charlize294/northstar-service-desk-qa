@@ -194,6 +194,27 @@ def test_admin_creates_demo_user_through_web_form(client):
     assert login.status_code == 303
 
 
+def test_admin_duplicate_user_form_preserves_context_and_shows_error(client):
+    sign_in(client, "admin@qafusion.demo")
+
+    response = client.post(
+        "/admin/users",
+        data={
+            "name": "Other User",
+            "email": " AGENT@QAFUSION.DEMO ",
+            "role": "agent",
+            "password": "Demo123!",
+        },
+    )
+
+    assert response.status_code == 409
+    assert "A user with that email already exists" in response.text
+    page = BeautifulSoup(response.text, "html.parser")
+    assert page.find("input", attrs={"name": "name"})["value"] == "Other User"
+    assert page.find("input", attrs={"name": "email"})["value"] == " AGENT@QAFUSION.DEMO "
+    assert page.find("option", attrs={"value": "agent", "selected": True})
+
+
 def test_anonymous_dashboard_request_redirects_to_login(client):
     response = client.get("/dashboard", follow_redirects=False)
 
@@ -207,3 +228,85 @@ def test_realtime_live_region_uses_request_terminology(client):
     assert response.status_code == 200
     assert "liveRegion.textContent = `Request ${event.ticket_id}" in response.text
     assert "liveRegion.textContent = `Ticket ${event.ticket_id}" not in response.text
+
+
+def test_realtime_browser_transport_exposes_no_query_credential(client):
+    sign_in(client, "agent@qafusion.demo")
+
+    dashboard = client.get("/dashboard")
+    javascript = client.get("/static/app.js")
+
+    assert dashboard.status_code == 200
+    assert javascript.status_code == 200
+    assert "data-ws-token" not in dashboard.text
+    assert "?token=" not in dashboard.text
+    assert "?token=" not in javascript.text
+    assert "new WebSocket(`${protocol}://${window.location.host}/ws/tickets`)" in (
+        javascript.text
+    )
+
+
+def test_realtime_browser_reconnects_only_after_transient_closes(client):
+    javascript = client.get("/static/app.js")
+
+    assert javascript.status_code == 200
+    assert "new Set([1006, 1011, 1012, 1013, 1015])" in javascript.text
+    assert "transientCloseCodes.has(event.code)" in javascript.text
+
+
+def test_customer_pages_use_northstar_request_language_without_qa_meta_copy(client):
+    login = client.get("/login")
+
+    assert login.status_code == 200
+    assert "Northstar Internal Services" in login.text
+    assert "Sign in to Northstar Internal Services" in login.text
+    assert "automated test suites" not in login.text
+    assert "Quality engineering" not in login.text
+
+    sign_in(client, "customer@qafusion.demo")
+    form = client.get("/tickets/new")
+
+    assert form.status_code == 200
+    page = BeautifulSoup(form.text, "html.parser")
+    assert page.find("h1", string="Create a support request")
+    assert page.find("label", attrs={"for": "title"}).get_text(strip=True) == "Title"
+    assert page.find("label", attrs={"for": "description"}).get_text(strip=True) == (
+        "Description"
+    )
+    assert page.find("label", attrs={"for": "priority"}).get_text(strip=True) == (
+        "Business impact"
+    )
+    assert page.find("button", string="Create request")
+
+
+def test_request_detail_uses_requester_owner_and_update_request_labels(client):
+    sign_in(client, "admin@qafusion.demo")
+
+    detail = client.get("/tickets/1")
+
+    assert detail.status_code == 200
+    page = BeautifulSoup(detail.text, "html.parser")
+    labels = {label.get_text(" ", strip=True) for label in page.select(".detail-list dt")}
+    assert {"Requester", "Owner", "Business impact"} <= labels
+    assert page.find("h2", string="Update request")
+    assert page.find("button", string="Update request")
+    assert page.find("h2", string="Assign owner")
+    assert page.find("label", attrs={"for": "assignee_id"}).get_text(strip=True) == (
+        "Owner"
+    )
+    assert page.find("button", string="Assign owner")
+
+
+def test_admin_assignment_confirmation_uses_owner_terminology(client, seeded_ticket, agent_user):
+    sign_in(client, "admin@qafusion.demo")
+
+    response = client.post(
+        f"/tickets/{seeded_ticket.id}/assign",
+        data={"assignee_id": agent_user.id},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    detail = client.get(response.headers["location"])
+    assert "Owner assigned successfully." in detail.text
+    assert "Agent assigned successfully." not in detail.text

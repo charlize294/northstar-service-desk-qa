@@ -1,11 +1,11 @@
-"""Safely replace the known QAFusion demo records in the configured database.
+"""Safely replace Northstar Internal Services demo records in the configured database.
 
 Run from the repository root with explicit confirmation:
 
     python -m scripts.reset_demo --yes
 
 Only records tied to the fictional ``@qafusion.demo`` identities are replaced;
-unrelated users and tickets are preserved.
+unrelated users and requests are preserved.
 """
 
 import argparse
@@ -38,7 +38,8 @@ def reset_demo_database(settings: Settings, *, confirmed: bool) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Replace only the known fictional QAFusion demo users, their tickets, "
+            "Replace only the known fictional Northstar Internal Services demo users, "
+            "their requests, "
             "and related audit events in the configured database."
         )
     )
@@ -52,7 +53,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         database_label = reset_demo_database(get_settings(), confirmed=args.yes)
     except RuntimeError as exc:
         parser.error(str(exc))
-    print(f"Reset QAFusion demo data in {database_label}")
+    print(f"Reset Northstar Internal Services demo requests in {database_label}")
     return 0
 
 

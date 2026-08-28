@@ -131,7 +131,7 @@
             <collectionProp name="Arguments.arguments">
               <elementProp name="" elementType="HTTPArgument">
                 <boolProp name="HTTPArgument.always_encode">false</boolProp>
-                <stringProp name="Argument.value">{&quot;title&quot;:&quot;Load ${__UUID(search_marker)}&quot;,&quot;description&quot;:&quot;Unique ticket created by the local JMeter portfolio baseline.&quot;,&quot;priority&quot;:&quot;high&quot;}</stringProp>
+                <stringProp name="Argument.value">{&quot;title&quot;:&quot;Load ${search_marker}&quot;,&quot;description&quot;:&quot;Unique ticket created by the local JMeter portfolio baseline.&quot;,&quot;priority&quot;:&quot;high&quot;}</stringProp>
                 <stringProp name="Argument.metadata">=</stringProp>
               </elementProp>
             </collectionProp>
@@ -145,6 +145,14 @@
           <stringProp name="HTTPSampler.embedded_url_re" />
         </HTTPSamplerProxy>
         <hashTree>
+          <JSR223PreProcessor guiclass="TestBeanGUI" testclass="JSR223PreProcessor" testname="Create per-iteration search marker" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="parameters" />
+            <stringProp name="filename" />
+            <stringProp name="cacheKey">false</stringProp>
+            <stringProp name="script">vars.put("search_marker", "${__UUID()}")</stringProp>
+          </JSR223PreProcessor>
+          <hashTree />
           <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Customer bearer token for create" enabled="true">
             <collectionProp name="HeaderManager.headers">
               <elementProp name="Authorization" elementType="Header">

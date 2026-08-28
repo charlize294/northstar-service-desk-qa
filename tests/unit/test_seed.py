@@ -1,7 +1,9 @@
+import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+import app.services.seed as seed_module
 from app.models import AuditEvent, Base, Ticket, User
 from app.services.seed import DEMO_PASSWORD, DEMO_TICKETS, reset_demo_data, seed_demo_data
 
@@ -137,3 +139,43 @@ def test_reset_demo_data_preserves_unrelated_records():
         )
         assert remaining_external is not None
         assert demo_titles == {ticket[0] for ticket in DEMO_TICKETS}
+
+
+def test_reset_demo_data_rolls_back_when_reseeding_hash_fails(monkeypatch):
+    with make_session() as session:
+        seed_demo_data(session)
+        session.commit()
+        original_users = {
+            user.email: user.password_hash
+            for user in session.scalars(select(User)).all()
+            if user.email in seed_module.DEMO_EMAILS
+        }
+        original_ticket_titles = session.scalars(
+            select(Ticket.title).order_by(Ticket.id)
+        ).all()
+        original_audit_details = session.scalars(
+            select(AuditEvent.detail).order_by(AuditEvent.id)
+        ).all()
+        session.rollback()
+
+        def fail_hash(_password: str) -> str:
+            raise RuntimeError("hashing failed")
+
+        monkeypatch.setattr(seed_module, "hash_password", fail_hash)
+
+        with pytest.raises(RuntimeError, match="hashing failed"):
+            reset_demo_data(session)
+
+        assert {
+            user.email: user.password_hash
+            for user in session.scalars(select(User)).all()
+            if user.email in seed_module.DEMO_EMAILS
+        } == original_users
+        assert (
+            session.scalars(select(Ticket.title).order_by(Ticket.id)).all()
+            == original_ticket_titles
+        )
+        assert (
+            session.scalars(select(AuditEvent.detail).order_by(AuditEvent.id)).all()
+            == original_audit_details
+        )

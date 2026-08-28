@@ -9,6 +9,7 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 COPY pyproject.toml README.md ./
 COPY app ./app
+COPY migrations ./migrations
 RUN pip install --upgrade pip && pip install .
 
 
@@ -23,7 +24,9 @@ RUN groupadd --system --gid 10001 qafusion \
 
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
+COPY --chown=qafusion:qafusion alembic.ini ./alembic.ini
 COPY --chown=qafusion:qafusion app ./app
+COPY --chown=qafusion:qafusion migrations ./migrations
 COPY --chown=qafusion:qafusion scripts ./scripts
 
 USER qafusion

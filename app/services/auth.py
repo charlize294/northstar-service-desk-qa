@@ -1,12 +1,22 @@
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import User
 from app.security import AuthenticationError, hash_password, verify_password
 
+_DUMMY_PASSWORD_HASH = (
+    "scrypt$00112233445566778899aabbccddeeff$"
+    "2130ce473762dcaa8676b24ae8ef2b9e4b8382c2b1f49d8d6ff6dd8392d381e581bb891366fa807d7dde50fa582f6c99d44c29b63ecf5087e59e0b51be7d2943"
+)
+
 
 class AuthorizationError(PermissionError):
     """Raised when a valid user lacks the role for an operation."""
+
+
+class DuplicateUserError(ValueError):
+    """Raised when an account already exists for a normalized email."""
 
 
 def authenticate(session: Session, email: str, password: str) -> User:
@@ -14,7 +24,9 @@ def authenticate(session: Session, email: str, password: str) -> User:
 
     normalized_email = email.strip().lower()
     user = session.scalar(select(User).where(User.email == normalized_email))
-    if user is None or not verify_password(password, user.password_hash):
+    password_hash = user.password_hash if user is not None else _DUMMY_PASSWORD_HASH
+    password_valid = verify_password(password, password_hash)
+    if user is None or not password_valid:
         raise AuthenticationError("Invalid email or password")
     return user
 
@@ -43,7 +55,7 @@ def create_user(
     normalized_email = email.strip().lower()
     existing = session.scalar(select(User).where(User.email == normalized_email))
     if existing is not None:
-        return existing
+        raise DuplicateUserError("A user with that email already exists")
     user = User(
         email=normalized_email,
         name=name.strip(),
@@ -51,6 +63,13 @@ def create_user(
         password_hash=hash_password(password),
     )
     session.add(user)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        duplicate = session.scalar(select(User.id).where(User.email == normalized_email))
+        if duplicate is not None:
+            raise DuplicateUserError("A user with that email already exists") from None
+        raise
     session.refresh(user)
     return user

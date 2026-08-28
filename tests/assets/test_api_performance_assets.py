@@ -1,7 +1,12 @@
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import urlparse
 from xml.etree import ElementTree
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 POSTMAN = ROOT / "postman"
@@ -49,6 +54,8 @@ def test_postman_rest_collection_covers_chained_positive_and_negative_flows():
         "Forbid customer admin access",
     }
     assert expected <= requests.keys()
+    assert "Northstar Internal Services" in _script(requests["Service health"], "test")
+    assert "QAFusion Service Desk" not in _script(requests["Service health"], "test")
 
     for item in requests.values():
         assert urlparse(_raw_url(item).replace("{{baseUrl}}", "http://localhost")).scheme in {
@@ -111,6 +118,7 @@ def test_postman_environment_and_websocket_example_are_safe_and_separate():
         == values["agentToken"]
         == values["adminToken"]
         == values["ticketId"]
+        == values["sessionCookie"]
         == ""
     )
 
@@ -122,7 +130,13 @@ def test_postman_environment_and_websocket_example_are_safe_and_separate():
     assert websocket["info"]["schema"].endswith("collection/v2.1.0/collection.json")
     websocket_requests = list(_requests(websocket["item"]))
     assert len(websocket_requests) == 1
-    assert _raw_url(websocket_requests[0]).startswith("{{wsBaseUrl}}/ws/tickets?token=")
+    request = websocket_requests[0]["request"]
+    assert _raw_url(websocket_requests[0]) == "{{wsBaseUrl}}/ws/tickets"
+    assert request.get("url", {}).get("query", []) == []
+    assert {header["key"]: header["value"] for header in request["header"]} == {
+        "Cookie": "qafusion_session={{sessionCookie}}",
+        "Origin": "{{baseUrl}}",
+    }
     assert not any(
         _raw_url(item).startswith(("ws://", "wss://"))
         for item in _requests(
@@ -184,6 +198,22 @@ def test_jmeter_baseline_has_expected_load_model_flow_and_checks():
     assert "connect_timeout" in defaults_xml
     assert "response_timeout" in defaults_xml
 
+    jmx = (PERFORMANCE / "qafusion-baseline.jmx").read_text(encoding="utf-8")
+    assert "${__UUID()}" in jmx
+    assert "${__UUID(search_marker)}" not in jmx
+    assert 'vars.put("search_marker", "${__UUID()}")' in jmx
+    assert '&quot;title&quot;:&quot;Load ${search_marker}&quot;' in jmx
+    assert '<stringProp name="Argument.value">${search_marker}</stringProp>' in jmx
+
+
+def test_performance_instructions_create_unique_result_directory_per_run():
+    readme = (PERFORMANCE / "README.md").read_text(encoding="utf-8")
+
+    assert "$runDirectory = \"performance/results/run-$runTimestamp\"" in readme
+    assert "Get-Date -Format 'yyyyMMdd-HHmmss'" in readme
+    assert 'runDirectory="performance/results/run-$(date +%Y%m%d-%H%M%S)"' in readme
+    assert "run-001" not in readme
+
 
 def test_asset_readmes_document_execution_limits_thresholds_and_cleanup():
     postman_readme = (POSTMAN / "README.md").read_text(encoding="utf-8").lower()
@@ -224,3 +254,56 @@ def test_postman_websocket_steps_initialize_ticket_before_update():
     assert "status matches the value sent" in websocket_steps
     assert "default fresh path is `in_progress`" in websocket_steps
     assert "`status` set to `resolved`" not in websocket_steps
+    assert "browser" in websocket_steps
+    assert "/login" in websocket_steps
+    assert "qafusion_session" in websocket_steps
+    assert "change only its scheme from `http` to `ws`" in websocket_steps
+    assert "same host and port as `baseurl`" in websocket_steps
+    assert "ws://127.0.0.1:8000/ws/tickets" not in websocket_steps
+
+
+@pytest.mark.parametrize(
+    ("original", "expected"),
+    [
+        pytest.param(
+            b"FIRST=one\r\nSECRET_KEY=old\r\nMIXED=two\nTRAIL=three\r\n",
+            b"FIRST=one\r\nSECRET_KEY=new-secret-value\r\nMIXED=two\nTRAIL=three\r\n",
+            id="secret-line-uses-crlf",
+        ),
+        pytest.param(
+            b"FIRST=one\r\nSECRET_KEY=old\nMIXED=two\r\nTRAIL=three\r\n",
+            b"FIRST=one\r\nSECRET_KEY=new-secret-value\nMIXED=two\r\nTRAIL=three\r\n",
+            id="secret-line-uses-lf",
+        ),
+        pytest.param(
+            b"FIRST=one\r\nTRAIL=three\r\nSECRET_KEY=old",
+            b"FIRST=one\r\nTRAIL=three\r\nSECRET_KEY=new-secret-value",
+            id="secret-line-has-no-terminator",
+        ),
+    ],
+)
+def test_unix_env_setup_heredoc_preserves_secret_key_line_ending(
+    tmp_path,
+    original,
+    expected,
+):
+    readme = (PERFORMANCE / "README.md").read_bytes()
+    heredoc_marker = b"<<'PY'"
+    marker_start = readme.index(heredoc_marker) + len(heredoc_marker)
+    script_start = readme.index(b"\n", marker_start) + 1
+    script_end = readme.index(b"\nPY", script_start)
+    script = readme[script_start:script_end].decode("utf-8")
+
+    (tmp_path / ".env").write_bytes(original)
+    environment = {**os.environ, "SECRET_KEY": "new-secret-value"}
+
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / ".env").read_bytes() == expected

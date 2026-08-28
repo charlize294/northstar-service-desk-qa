@@ -1,1 +1,1 @@
-"""QAFusion Service Desk application package."""
+"""Northstar Internal Services application package."""

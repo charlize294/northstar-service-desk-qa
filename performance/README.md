@@ -123,4 +123,10 @@ After retaining any evidence you need, reset only the known fictional Northstar 
 .\.venv\Scripts\python.exe -m scripts.reset_demo --yes
 ```
 
+On macOS/Linux, use the virtual environment's POSIX path:
+
+```sh
+.venv/bin/python -m scripts.reset_demo --yes
+```
+
 The explicit `--yes` acknowledges that demo records are replaced. Use a disposable local database, never a shared or production target. Result files can also contain request/response metadata; review them before sharing and keep generated `.jtl`, HTML report, and log output out of source control.

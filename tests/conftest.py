@@ -108,9 +108,12 @@ def seeded_ticket(session_factory) -> Ticket:
 def _shutdown_live_server(server, thread, port_socket) -> None:
     server.should_exit = True
     thread.join(timeout=5)
-    thread_still_alive = thread.is_alive()
+    if not thread.is_alive():
+        port_socket.close()
+        return
     port_socket.close()
-    if thread_still_alive:
+    thread.join(timeout=5)
+    if thread.is_alive():
         raise RuntimeError("UI test server did not shut down")
 
 

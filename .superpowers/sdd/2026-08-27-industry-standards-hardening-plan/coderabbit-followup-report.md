@@ -64,6 +64,49 @@ git diff --check
 (no output; exit code 0)
 ```
 
+## Live-server shutdown follow-up
+
+### Files changed
+
+- tests/conftest.py: preserved the initial five-second shutdown join and fast path, then closes the listener and performs one additional bounded five-second join on the slow path before deciding whether to raise.
+- tests/unit/test_live_server_cleanup.py: added deterministic lifecycle tests for a thread that stops after listener closure and for a genuinely stuck thread that must still raise after the second join.
+
+### TDD evidence
+
+RED command: .venv/Scripts/python.exe -m pytest tests/unit/test_live_server_cleanup.py -q --basetemp=.pytest-shutdown-red
+
+RED output: FF; 2 failed in 0.40s. The post-close-success case raised RuntimeError: UI test server did not shut down, and the stuck-thread lifecycle assertion showed the missing second join/is_alive events.
+
+GREEN command: .venv/Scripts/python.exe -m pytest tests/unit/test_live_server_cleanup.py -q --basetemp=.pytest-shutdown-green
+
+GREEN output: 2 passed in 0.03s.
+
+### Repeated UI verification
+
+Each run used a unique repository-local basetemp and Playwright output path:
+
+- --basetemp=.pytest-shutdown-ui-1 --output=.pytest-shutdown-output-1: 11 passed in 15.98s
+- --basetemp=.pytest-shutdown-ui-2 --output=.pytest-shutdown-output-2: 11 passed in 15.94s
+- --basetemp=.pytest-shutdown-ui-3 --output=.pytest-shutdown-output-3: 11 passed in 15.88s
+
+The repository-local browser path was set with PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers.
+
+### Asset, lint, and diff verification
+
+Asset tests: .venv/Scripts/python.exe -m pytest tests/assets/test_api_performance_assets.py tests/assets/test_recruiter_docs.py -q --basetemp=.pytest-shutdown-assets — 23 passed in 0.12s.
+
+Ruff: .venv/Scripts/ruff.exe check tests/conftest.py tests/unit/test_live_server_cleanup.py — All checks passed!
+
+git diff --check — no output; exit code 0.
+
+Implementation commit: 84607a2 test: harden live-server shutdown cleanup.
+
+### Self-review and concerns
+
+- The socket closes on both normal and slow paths; a stuck thread is not masked and still raises the existing RuntimeError.
+- The post-close join is bounded and performed exactly once; no sleeps or unbounded waits were introduced.
+- Existing untracked uv.lock and .pytest-* artifacts were preserved. No push or merge was performed.
+
 Implementation commit: `f3fa0a9 fix: correct JMeter UUID marker flow`.
 
 ### Concerns

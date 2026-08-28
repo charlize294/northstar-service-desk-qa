@@ -260,3 +260,61 @@ git diff --check
 - The runtime secret remains generated only in the disposable shell environment; no secret was printed or added to tracked files.
 - The temporary subprocess test directory was repository-local and disposable; the real .env, database, and generated artifacts were not overwritten.
 - Existing untracked uv.lock and .pytest-* artifacts were preserved. JMeter was not run because this follow-up changes only the Unix setup heredoc.
+
+## Live-server forced-shutdown follow-up
+
+### Files changed
+
+- tests/conftest.py: on the slow teardown path only, sets server.force_exit before closing the listener and performing the existing second bounded join. The fast path remains unchanged, and genuinely stuck threads still raise RuntimeError.
+- tests/unit/test_live_server_cleanup.py: deterministic behavior doubles now require both force_exit and listener closure before the simulated second join can stop, and assert the exact lifecycle order.
+
+### TDD evidence
+
+RED command:
+
+```text
+.venv\Scripts\python.exe -m pytest tests/unit/test_live_server_cleanup.py -q --basetemp=.pytest-force-exit-red
+```
+
+RED output: FF; 2 failed in 0.35s. The post-close-success case raised RuntimeError: UI test server did not shut down, and the stuck-thread lifecycle assertion showed close before the missing force_exit event and second join.
+
+GREEN command:
+
+```text
+.venv\Scripts\python.exe -m pytest tests/unit/test_live_server_cleanup.py -q --basetemp=.pytest-force-exit-green
+```
+
+GREEN output: 2 passed in 0.03s.
+
+### Repeated UI verification
+
+With PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers and unique repository-local paths:
+
+- tests/ui_playwright -m ui -q --basetemp=.pytest-force-ui-1 --output=.pytest-force-output-1: 11 passed in 14.38s
+- tests/ui_playwright -m ui -q --basetemp=.pytest-force-ui-2 --output=.pytest-force-output-2: 11 passed in 14.24s
+- tests/ui_playwright -m ui -q --basetemp=.pytest-force-ui-3 --output=.pytest-force-output-3: 11 passed in 14.18s
+- tests/ui_playwright -m ui -q --basetemp=.pytest-force-ui-4 --output=.pytest-force-output-4: 11 passed in 14.38s
+- tests/ui_playwright -m ui -q --basetemp=.pytest-force-ui-5 --output=.pytest-force-output-5: 11 passed in 14.30s
+
+Complete pytest gate:
+
+```text
+.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest-force-full --output=.pytest-force-output-full
+152 passed, 1 skipped in 66.91s
+```
+
+### Additional verification
+
+Performance and recruiter assets passed: 24 passed in 0.28s.
+
+Ruff passed for tests/conftest.py and tests/unit/test_live_server_cleanup.py: All checks passed!
+
+git diff --check: no output; exit code 0.
+
+Implementation commit: 84607a2 test: harden live-server shutdown cleanup.
+
+### Self-review and concerns
+
+- The force_exit assignment is slow-path-only and occurs before port_socket.close(); no unbounded wait, sleep, retry, or exception swallowing was added.
+- The complete pytest gate and all five repeated UI runs passed, so the intermittent teardown did not recur in this verification wave.
+- Existing untracked uv.lock and .pytest-* artifacts were preserved. No push or merge was performed.

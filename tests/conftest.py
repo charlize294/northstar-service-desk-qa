@@ -111,6 +111,7 @@ def _shutdown_live_server(server, thread, port_socket) -> None:
     if not thread.is_alive():
         port_socket.close()
         return
+    server.force_exit = True
     port_socket.close()
     thread.join(timeout=5)
     if thread.is_alive():

@@ -295,3 +295,18 @@ def test_request_detail_uses_requester_owner_and_update_request_labels(client):
         "Owner"
     )
     assert page.find("button", string="Assign owner")
+
+
+def test_admin_assignment_confirmation_uses_owner_terminology(client, seeded_ticket, agent_user):
+    sign_in(client, "admin@qafusion.demo")
+
+    response = client.post(
+        f"/tickets/{seeded_ticket.id}/assign",
+        data={"assignee_id": agent_user.id},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    detail = client.get(response.headers["location"])
+    assert "Owner assigned successfully." in detail.text
+    assert "Agent assigned successfully." not in detail.text

@@ -30,7 +30,7 @@ public sealed class LoginSmokeTests : PageTest
     };
 
     [Test]
-    public async Task Agent_can_sign_in_to_the_ticket_queue()
+    public async Task Agent_can_sign_in_to_the_service_queue()
     {
         await Page.GotoAsync("/login");
         await Page.GetByLabel("Email address").FillAsync(AgentEmail);
@@ -38,7 +38,7 @@ public sealed class LoginSmokeTests : PageTest
         await Page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
 
         await Expect(Page).ToHaveURLAsync(new Regex("/dashboard$"));
-        await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Ticket queue", Exact = true }))
+        await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Service queue", Exact = true }))
             .ToBeVisibleAsync();
         await Expect(Page.Locator(".user-identity strong")).ToHaveTextAsync("Agent Demo");
     }

@@ -248,3 +248,6 @@ def test_postman_websocket_steps_initialize_ticket_before_update():
     assert "browser" in websocket_steps
     assert "/login" in websocket_steps
     assert "qafusion_session" in websocket_steps
+    assert "change only its scheme from `http` to `ws`" in websocket_steps
+    assert "same host and port as `baseurl`" in websocket_steps
+    assert "ws://127.0.0.1:8000/ws/tickets" not in websocket_steps

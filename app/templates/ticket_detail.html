@@ -4,7 +4,7 @@
     <div><a class="back-link" href="/dashboard">← Service queue</a><div class="ticket-heading"><span>#{{ "%04d"|format(ticket.id) }}</span><h1>{{ ticket.title }}</h1></div><p>{{ ticket.description }}</p></div>
   </header>
   {% if request.query_params.get('updated') %}<div class="alert alert--success" role="status">Request updated successfully.</div>{% endif %}
-  {% if request.query_params.get('assigned') %}<div class="alert alert--success" role="status">Agent assigned successfully.</div>{% endif %}
+  {% if request.query_params.get('assigned') %}<div class="alert alert--success" role="status">Owner assigned successfully.</div>{% endif %}
   <div class="detail-grid">
     <section class="detail-surface" aria-labelledby="ticket-details-title">
       <h2 id="ticket-details-title">Request details</h2>
